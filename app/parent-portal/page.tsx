@@ -179,6 +179,151 @@ export default function ParentPortalPage() {
   const [selectedReportCard, setSelectedReportCard] = useState<ReportCard | null>(null);
   const [logoError, setLogoError] = useState(false);
 
+  // Online Fee Payment (Razorpay UPI & Gateway)
+  const [payAmountInput, setPayAmountInput] = useState<string>("");
+  const [payLoading, setPayLoading] = useState(false);
+  const [payVerifying, setPayVerifying] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [paymentSuccessData, setPaymentSuccessData] = useState<any>(null);
+
+  // Load Razorpay Checkout Script
+  const loadRazorpayScript = (): Promise<boolean> => {
+    return new Promise((resolve) => {
+      if (typeof window === "undefined") return resolve(false);
+      if ((window as any).Razorpay) return resolve(true);
+
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
+
+  const handlePayFeesOnline = async (customAmount?: number) => {
+    if (!data) return;
+    const finalAmount =
+      customAmount || (payAmountInput ? Number(payAmountInput) : data.fees.balance);
+
+    if (!finalAmount || isNaN(finalAmount) || finalAmount <= 0) {
+      setPayError("Kripya valid fee payment amount darj karein.");
+      return;
+    }
+
+    setPayLoading(true);
+    setPayError("");
+    setPaymentSuccessData(null);
+
+    try {
+      const isLoaded = await loadRazorpayScript();
+      if (!isLoaded) {
+        throw new Error(
+          "Razorpay payment gateway load nahi ho saka. Kripya internet connection check karein."
+        );
+      }
+
+      // 1. Create Order via backend API
+      const res = await fetch("/api/payments/razorpay/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: data.student.id,
+          amount: finalAmount,
+          purpose: `Tuition Fees for ${data.student.first_name} ${data.student.last_name || ""}`,
+        }),
+      });
+
+      const orderData = await res.json();
+      if (!res.ok || !orderData.success) {
+        throw new Error(orderData.error || "Payment order initialize karne me samasya aayi.");
+      }
+
+      // 2. Open Razorpay Checkout modal
+      const options = {
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: "INR",
+        name: data.institute.name || "School Fee Payment",
+        description: `Tuition Fee for ${data.student.first_name} (${data.student.admission_no})`,
+        image: data.institute.logo_url || undefined,
+        order_id: orderData.orderId,
+        prefill: {
+          name: `${data.student.first_name} ${data.student.last_name || ""}`.trim(),
+          contact: data.student.phone || data.student.guardian_phone || phoneInput || "",
+        },
+        theme: {
+          color: data.institute.primary_color || "#7c3aed",
+        },
+        handler: async function (response: any) {
+          // 3. Verify Payment on Backend
+          try {
+            setPayVerifying(true);
+            const verifyRes = await fetch("/api/payments/razorpay/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                orderId: response.razorpay_order_id,
+                paymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature,
+                studentId: data.student.id,
+                amount: finalAmount,
+              }),
+            });
+
+            const verifyData = await verifyRes.json();
+            if (verifyRes.ok && verifyData.success) {
+              setPaymentSuccessData(verifyData);
+              // Optimistically update fees balance and add payment to history
+              setData((prev: any) => {
+                if (!prev) return prev;
+                const newPaid = prev.fees.total_paid + finalAmount;
+                const newBalance = Math.max(0, prev.fees.total_due - newPaid);
+                const newPaymentItem = {
+                  id: verifyData.paymentId || `pay_${Date.now()}`,
+                  amount: finalAmount,
+                  paid_on: verifyData.paidOn || new Date().toISOString().slice(0, 10),
+                  method: "online_upi",
+                  reference: response.razorpay_payment_id,
+                };
+                return {
+                  ...prev,
+                  fees: {
+                    ...prev.fees,
+                    total_paid: newPaid,
+                    balance: newBalance,
+                    payments: [newPaymentItem, ...prev.fees.payments],
+                  },
+                };
+              });
+            } else {
+              setPayError(verifyData.error || "Payment verification fail ho gaya.");
+            }
+          } catch (err: any) {
+            setPayError(err.message || "School server par payment confirm nahi ho payi.");
+          } finally {
+            setPayVerifying(false);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setPayLoading(false);
+          },
+        },
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.on("payment.failed", function (resp: any) {
+        setPayError(resp.error?.description || "Bank gateway par payment fail ho gayi.");
+      });
+      rzp.open();
+    } catch (err: any) {
+      setPayError(err.message || "Razorpay open karne me samasya aayi.");
+    } finally {
+      setPayLoading(false);
+    }
+  };
+
   // Auto-load remembered session or handle Magic Link / QR Scan on mount
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1591,6 +1736,194 @@ export default function ParentPortalPage() {
                 </p>
               </div>
             </div>
+
+            {/* ONLINE FEE PAYMENT (RAZORPAY UPI & CARDS) */}
+            {fees.balance > 0 ? (
+              <div className="rounded-3xl border-2 border-purple-300 bg-gradient-to-br from-purple-50 via-white to-indigo-50/50 p-6 sm:p-7 shadow-lg shadow-purple-900/5 relative overflow-hidden">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-purple-100 pb-5">
+                  <div className="flex items-center gap-3">
+                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-600/25">
+                      <CreditCard size={24} />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-emerald-800 border border-emerald-200">
+                          Instant UPI &amp; Cards
+                        </span>
+                        <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-bold text-purple-800">
+                          Auto-Verified Webhook
+                        </span>
+                      </div>
+                      <h3 className="mt-1 text-lg font-black text-slate-900">
+                        Online School Fee Payment
+                      </h3>
+                      <p className="text-xs text-slate-500 font-medium">
+                        Google Pay, PhonePe, Paytm, BHIM UPI ya Debit/Credit Card se turant fee jama karein.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-left sm:text-right">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Total Pending
+                    </span>
+                    <p className="text-2xl font-black text-amber-700 font-mono">
+                      ₹{fees.balance.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Payment Amount Selector */}
+                <div className="mt-5 space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                      Kitni fees jama karni hai:
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPayAmountInput(String(fees.balance))}
+                        className={`rounded-xl px-4 py-2 text-xs font-black transition border cursor-pointer ${
+                          !payAmountInput || Number(payAmountInput) === fees.balance
+                            ? "bg-purple-600 text-white border-purple-600 shadow-sm"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        Full Dues: ₹{fees.balance.toLocaleString("en-IN")}
+                      </button>
+
+                      {fees.balance > 1000 && (
+                        <button
+                          type="button"
+                          onClick={() => setPayAmountInput("1000")}
+                          className={`rounded-xl px-4 py-2 text-xs font-bold transition border cursor-pointer ${
+                            Number(payAmountInput) === 1000
+                              ? "bg-purple-600 text-white border-purple-600 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          ₹1,000 (Partial)
+                        </button>
+                      )}
+
+                      {fees.balance > 500 && (
+                        <button
+                          type="button"
+                          onClick={() => setPayAmountInput("500")}
+                          className={`rounded-xl px-4 py-2 text-xs font-bold transition border cursor-pointer ${
+                            Number(payAmountInput) === 500
+                              ? "bg-purple-600 text-white border-purple-600 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          ₹500 (Token)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Custom Amount Input */}
+                  <div className="max-w-xs">
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      Ya custom amount enter karein (₹):
+                    </label>
+                    <div className="relative">
+                      <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-sm font-black text-slate-400">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        min="1"
+                        max={fees.balance}
+                        value={payAmountInput}
+                        onChange={(e) => setPayAmountInput(e.target.value)}
+                        placeholder={String(fees.balance)}
+                        className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-900 outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-600/10"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Error Notification */}
+                  {payError && (
+                    <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-semibold animate-in fade-in">
+                      <AlertCircle size={16} className="shrink-0" />
+                      <span>{payError}</span>
+                    </div>
+                  )}
+
+                  {/* Payment Action Button */}
+                  <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={payLoading || payVerifying}
+                      onClick={() => handlePayFeesOnline()}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-purple-700 via-indigo-600 to-purple-800 px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-purple-700/25 transition hover:from-purple-600 hover:to-indigo-500 disabled:opacity-50 active:scale-95 cursor-pointer"
+                    >
+                      {payLoading ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" />
+                          <span>Opening Payment Gateway...</span>
+                        </>
+                      ) : payVerifying ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin text-emerald-300" />
+                          <span>Confirming with Bank Server...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard size={18} />
+                          <span>
+                            Pay ₹{(payAmountInput ? Number(payAmountInput) : fees.balance).toLocaleString("en-IN")} via UPI / Cards
+                          </span>
+                          <ArrowRight size={16} />
+                        </>
+                      )}
+                    </button>
+
+                    <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
+                      <ShieldCheck size={14} className="text-emerald-600" /> 256-Bit Encrypted Razorpay Bank Gateway
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-3xl border border-emerald-200 bg-emerald-50/60 p-6 text-center space-y-2">
+                <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500 text-white shadow-sm">
+                  <CheckCircle2 size={24} />
+                </div>
+                <h3 className="font-black text-slate-900 text-base">All School Fees Cleared!</h3>
+                <p className="text-xs text-slate-600 max-w-sm mx-auto font-medium">
+                  Aapke bachche ki saari fees jama hain. Koi bhi pending due balance nahi hai.
+                </p>
+              </div>
+            )}
+
+            {/* Payment Success Toast/Banner */}
+            {paymentSuccessData && (
+              <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5 shadow-md animate-in fade-in flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white font-bold">
+                    <CheckCircle2 size={20} />
+                  </div>
+                  <div>
+                    <h4 className="font-black text-sm text-emerald-950">
+                      Payment Successful! ₹{Number(paymentSuccessData.amount).toLocaleString("en-IN")} Received
+                    </h4>
+                    <p className="text-xs text-emerald-800">
+                      Receipt No: <strong className="font-mono">{paymentSuccessData.receiptNo}</strong> • Date: {paymentSuccessData.paidOn}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href={`/fees/receipt/${paymentSuccessData.paymentId}`}
+                  target="_blank"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition"
+                >
+                  <Printer size={13} />
+                  <span>View Official PDF Receipt</span>
+                </Link>
+              </div>
+            )}
 
             {/* Official Receipts Table */}
             <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">

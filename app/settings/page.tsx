@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, LogOut, Upload, KeyRound, Palette, BookOpen, ShieldAlert, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, LogOut, Upload, KeyRound, Palette, BookOpen, ShieldAlert, ArrowUpRight, CreditCard } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useUserAccess } from "@/lib/auth/permissions";
 import AccessDenied from "@/components/auth/AccessDenied";
@@ -485,6 +485,69 @@ export default function Settings() {
                 </p>
               </div>
             </label>
+          </div>
+        </div>
+      </section>
+
+      {/* RAZORPAY ONLINE PAYMENTS & WEBHOOK SETUP */}
+      <section className="mt-5 rounded-2xl border border-purple-200 bg-gradient-to-br from-white via-purple-50/20 to-indigo-50/30 p-5 sm:p-6 shadow-sm">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-purple-800 border border-purple-200">
+                Automated UPI &amp; Cards
+              </span>
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                Zero Gateway Setup Fee
+              </span>
+            </div>
+            <h2 className="mt-2 text-lg font-bold text-slate-900">
+              Razorpay Payment Gateway &amp; Instant Webhook
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 max-w-xl">
+              Parents se online school fees (Google Pay, PhonePe, Paytm, QR, NetBanking, Debit/Credit Cards) collect karein. Payment hone par Razorpay webhook dwara system me receipt automatic generate hogi.
+            </p>
+          </div>
+          <div className="hidden sm:grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-purple-600 text-white shadow-md shadow-purple-600/20">
+            <CreditCard size={24} />
+          </div>
+        </div>
+
+        <div className="mt-5 space-y-4 rounded-xl border border-purple-100 bg-white p-4">
+          <div>
+            <span className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Your System Webhook URL (Razorpay Dashboard me paste karein):
+            </span>
+            <div className="mt-1.5 flex items-center gap-2">
+              <code className="flex-1 rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 font-mono text-xs text-purple-700 select-all font-semibold">
+                https://www.edutechlab.in/api/payments/razorpay/webhook
+              </code>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText("https://www.edutechlab.in/api/payments/razorpay/webhook");
+                  alert("Webhook URL copied to clipboard!");
+                }}
+                className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              >
+                Copy URL
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-3 pt-2 text-xs text-slate-600 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="font-bold text-slate-800">1. Required Webhook Events:</p>
+              <p className="mt-1 text-slate-500 font-medium">
+                Razorpay Webhooks me <strong>payment.captured</strong> aur <strong>order.paid</strong> select karein.
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="font-bold text-slate-800">2. API Keys Configuration:</p>
+              <p className="mt-1 text-slate-500 font-medium">
+                Razorpay Dashboard (<a href="https://dashboard.razorpay.com/app/keys" target="_blank" rel="noreferrer" className="text-purple-600 font-bold underline">API Keys</a>) se Key ID aur Secret ko .env me set karein.
+              </p>
+            </div>
           </div>
         </div>
       </section>
