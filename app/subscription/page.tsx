@@ -32,6 +32,9 @@ import {
   TrendingUp,
   ArrowUpRight,
   ArrowDownLeft,
+  Loader2,
+  Zap,
+  ArrowRight,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useUserAccess } from "@/lib/auth/permissions";
@@ -159,6 +162,149 @@ export default function SubscriptionPage() {
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [couponError, setCouponError] = useState("");
   const [couponSuccess, setCouponSuccess] = useState("");
+
+  // Razorpay Instant Online Activation States
+  const [razorpayLoading, setRazorpayLoading] = useState(false);
+  const [razorpayVerifying, setRazorpayVerifying] = useState(false);
+  const [razorpayError, setRazorpayError] = useState("");
+  const [showManualUtrForm, setShowManualUtrForm] = useState(false);
+
+  // Script Loader for Razorpay Checkout
+  const loadRazorpayScript = (): Promise<boolean> => {
+    return new Promise((resolve) => {
+      if (typeof window === "undefined") return resolve(false);
+      if ((window as any).Razorpay) return resolve(true);
+
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
+
+  const handlePaySubscriptionRazorpay = async () => {
+    if (!orgId) return;
+
+    if (effectivePrice <= 0 && appliedWalletDeduction <= 0) {
+      setError("Payable amount must be greater than ₹0.");
+      return;
+    }
+
+    setRazorpayLoading(true);
+    setRazorpayError("");
+    setError("");
+
+    try {
+      const isLoaded = await loadRazorpayScript();
+      if (!isLoaded) {
+        throw new Error(
+          "Razorpay payment gateway could not be loaded. Please check your internet connection."
+        );
+      }
+
+      const cleanJoiningPortion =
+        paymentCategory === "joining_fee"
+          ? effectivePrice
+          : paymentCategory === "combined"
+          ? Math.max(0, Number(joiningFeeAmount) || 0)
+          : 0;
+
+      // 1. Create Order on backend
+      const res = await fetch("/api/payments/subscription/razorpay/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orgId,
+          plan: selectedPlan,
+          studentLimit: targetStudents,
+          amount: effectivePrice,
+          paymentCategory,
+          joiningFeePortion: cleanJoiningPortion,
+          couponCode: appliedCoupon?.code,
+          discountAmount: appliedCoupon?.discount_amount,
+          walletDeduction: appliedWalletDeduction,
+        }),
+      });
+
+      const orderData = await res.json();
+      if (!res.ok || !orderData.success) {
+        throw new Error(orderData.error || "Failed to initialize Razorpay subscription payment.");
+      }
+
+      // 2. Open Razorpay Checkout modal
+      const options = {
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: "INR",
+        name: "EduTechLab Software",
+        description:
+          orderData.categoryTitle || `Software Subscription (${selectedPlan.toUpperCase()})`,
+        image: "/icons/icon-192.png",
+        order_id: orderData.orderId,
+        prefill: {
+          name: orderData.organization?.name || "",
+          contact: subData?.pricing?.contact_phone || "",
+        },
+        theme: {
+          color: "#7c3aed",
+        },
+        handler: async function (response: any) {
+          try {
+            setRazorpayVerifying(true);
+            const verifyRes = await fetch("/api/payments/subscription/razorpay/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                orderId: response.razorpay_order_id,
+                paymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature,
+                orgId,
+                amount: effectivePrice,
+                studentLimit: targetStudents,
+                plan: selectedPlan,
+                paymentCategory,
+                joiningFeePortion: cleanJoiningPortion,
+                couponCode: appliedCoupon?.code,
+                discountAmount: appliedCoupon?.discount_amount,
+                walletDeduction: appliedWalletDeduction,
+              }),
+            });
+
+            const verifyData = await verifyRes.json();
+            if (verifyRes.ok && verifyData.success) {
+              setSuccess(
+                "🎉 Payment confirmed! Your school subscription has been automatically approved and activated. Thank you!"
+              );
+              await refreshAllData();
+            } else {
+              setRazorpayError(verifyData.error || "Payment verification failed.");
+            }
+          } catch (verErr: any) {
+            setRazorpayError(verErr.message || "Failed to confirm payment with server.");
+          } finally {
+            setRazorpayVerifying(false);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setRazorpayLoading(false);
+          },
+        },
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.on("payment.failed", function (resp: any) {
+        setRazorpayError(resp.error?.description || "Payment failed at bank gateway.");
+      });
+      rzp.open();
+    } catch (err: any) {
+      setRazorpayError(err.message || "Error launching Razorpay payment.");
+    } finally {
+      setRazorpayLoading(false);
+    }
+  };
 
   const loadSubscription = async () => {
     if (!orgId) return;
@@ -1239,6 +1385,83 @@ export default function SubscriptionPage() {
             </div>
           </div>
 
+          {/* 1. RAZORPAY 1-CLICK INSTANT ONLINE ACTIVATION CARD */}
+          {effectivePrice > 0 && (
+            <div className="mt-5 rounded-2xl border-2 border-purple-400 bg-gradient-to-br from-purple-50 via-white to-indigo-50/60 p-5 sm:p-6 shadow-md relative overflow-hidden">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                  <Zap size={11} className="fill-emerald-600" /> Instant Auto-Activation
+                </span>
+                <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-bold text-purple-800">
+                  Zero Admin Delay
+                </span>
+              </div>
+
+              <h3 className="text-base font-extrabold text-slate-900">
+                Online Payment via Razorpay
+              </h3>
+              <p className="mt-1 text-xs text-slate-600 leading-relaxed font-medium">
+                Google Pay, PhonePe, Paytm, UPI, Cards, ya NetBanking se pay karein. Payment hote hi aapka school account <strong>bina kisi admin approval ke turant active &amp; renew ho jayega</strong>!
+              </p>
+
+              {razorpayError && (
+                <div className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-700 font-semibold animate-in fade-in">
+                  <AlertTriangle size={15} className="shrink-0" />
+                  <span>{razorpayError}</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={razorpayLoading || razorpayVerifying}
+                onClick={handlePaySubscriptionRazorpay}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-indigo-600 to-purple-800 py-3.5 text-sm font-black text-white shadow-lg shadow-purple-600/25 transition hover:from-purple-600 hover:to-indigo-500 disabled:opacity-50 active:scale-[0.98] cursor-pointer"
+              >
+                {razorpayLoading ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Opening Razorpay Gateway...</span>
+                  </>
+                ) : razorpayVerifying ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin text-emerald-300" />
+                    <span>Verifying &amp; Activating Subscription...</span>
+                  </>
+                ) : (
+                  <>
+                    <CreditCard size={17} />
+                    <span>Pay ₹{effectivePrice} &amp; Activate Instantly</span>
+                    <ArrowRight size={16} />
+                  </>
+                )}
+              </button>
+
+              <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-slate-500 font-medium">
+                <ShieldCheck size={14} className="text-emerald-600" />
+                <span>256-Bit Encrypted • Verified via Razorpay Webhook</span>
+              </div>
+            </div>
+          )}
+
+          {/* Divider to optional Manual Offline Transfer */}
+          {effectivePrice > 0 && (
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-slate-200" />
+              <button
+                type="button"
+                onClick={() => setShowManualUtrForm(!showManualUtrForm)}
+                className="text-[11px] font-bold text-slate-500 hover:text-purple-700 flex items-center gap-1 cursor-pointer transition"
+              >
+                <span>
+                  {showManualUtrForm
+                    ? "Hide Manual Bank Transfer ▲"
+                    : "Or Pay via Manual Bank Transfer / Offline QR ▼"}
+                </span>
+              </button>
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+          )}
+
           {/* QR Code Card or Zero-Pay Referral Credit Card */}
           {effectivePrice === 0 ? (
             <div className="mt-5 rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 p-6 text-center">
@@ -1255,8 +1478,8 @@ export default function SubscriptionPage() {
                 Click <strong className="text-emerald-700">"Confirm &amp; Renew via Wallet"</strong> below to submit your renewal immediately.
               </div>
             </div>
-          ) : (
-            <div className="mt-5 flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-5">
+          ) : showManualUtrForm ? (
+            <div className="mt-2 flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-5 animate-in fade-in">
               {/* Mode Switcher if custom static QR was uploaded */}
               {subData?.pricing.upi_qr_url && (
                 <div className="mb-4 flex items-center justify-center gap-1 rounded-xl bg-slate-200/80 p-1 text-[11px] font-bold">
@@ -1340,69 +1563,71 @@ export default function SubscriptionPage() {
                 </button>
               </div>
             </div>
-          )}
+          ) : null}
 
-          {/* Payment Proof Form */}
-          <form onSubmit={handleSubmitPayment} className="mt-6 space-y-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                UTR / Transaction Reference No. {effectivePrice > 0 && <span className="text-red-500">*</span>}
-              </label>
-              <input
-                type="text"
-                required={effectivePrice > 0}
-                placeholder={
-                  effectivePrice === 0
-                    ? "Auto-generated: WALLET-REDEEM (Leave blank)"
-                    : "12-digit UPI UTR No. (e.g. 423456789012)"
-                }
-                value={utrNumber}
-                onChange={(e) => setUtrNumber(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-              />
-            </div>
-
-            {effectivePrice > 0 && (
+          {/* Payment Proof Form (Active when effectivePrice === 0 OR when user opens manual UTR form) */}
+          {(effectivePrice === 0 || showManualUtrForm) && (
+            <form onSubmit={handleSubmitPayment} className="mt-6 space-y-4 animate-in fade-in">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                  Payment Screenshot
+                  UTR / Transaction Reference No. {effectivePrice > 0 && <span className="text-red-500">*</span>}
                 </label>
-                <div className="mt-1.5 flex items-center gap-3">
-                  <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-xs font-medium text-slate-600 hover:bg-slate-100">
-                    <Upload size={14} />
-                    <span>{proofFile ? proofFile.name : "Upload Payment Slip / Screenshot"}</span>
-                    <input
-                      type="file"
-                      accept="image/*,.pdf"
-                      className="hidden"
-                      onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                        if (e.target.files && e.target.files[0]) {
-                          setProofFile(e.target.files[0]);
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
+                <input
+                  type="text"
+                  required={effectivePrice > 0}
+                  placeholder={
+                    effectivePrice === 0
+                      ? "Auto-generated: WALLET-REDEEM (Leave blank)"
+                      : "12-digit UPI UTR No. (e.g. 423456789012)"
+                  }
+                  value={utrNumber}
+                  onChange={(e) => setUtrNumber(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                />
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={uploading}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#171625] py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-slate-800 disabled:opacity-50"
-            >
-              {uploading
-                ? "Submitting..."
-                : effectivePrice === 0
-                ? `Confirm & Renew via Wallet (₹0 Due)`
-                : `Submit Payment Proof (₹${effectivePrice})`}
-              {!uploading && <FileCheck size={16} />}
-            </button>
-          </form>
+              {effectivePrice > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                    Payment Screenshot
+                  </label>
+                  <div className="mt-1.5 flex items-center gap-3">
+                    <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-xs font-medium text-slate-600 hover:bg-slate-100">
+                      <Upload size={14} />
+                      <span>{proofFile ? proofFile.name : "Upload Payment Slip / Screenshot"}</span>
+                      <input
+                        type="file"
+                        accept="image/*,.pdf"
+                        className="hidden"
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                          if (e.target.files && e.target.files[0]) {
+                            setProofFile(e.target.files[0]);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
 
-          <p className="mt-4 text-center text-[11px] text-slate-400">
-            Payments are typically verified and activated within 1-2 hours during business hours.
-          </p>
+              <button
+                type="submit"
+                disabled={uploading}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#171625] py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-slate-800 disabled:opacity-50"
+              >
+                {uploading
+                  ? "Submitting..."
+                  : effectivePrice === 0
+                  ? `Confirm & Renew via Wallet (₹0 Due)`
+                  : `Submit Payment Proof (₹${effectivePrice})`}
+                {!uploading && <FileCheck size={16} />}
+              </button>
+
+              <p className="mt-2 text-center text-[10px] text-slate-400">
+                Manual bank transfer verification requires manual super-admin approval (1-2 hours). For instant auto-activation, use the Razorpay button above!
+              </p>
+            </form>
+          )}
         </div>
       </section>
         </>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyRazorpayWebhookSignature, getRazorpayKeys } from "@/lib/razorpay";
+import { autoApproveSubscriptionPayment } from "@/lib/subscription-approval";
 
 export async function POST(req: NextRequest) {
   try {
@@ -50,15 +51,51 @@ export async function POST(req: NextRequest) {
       const notes = paymentEntity.notes || {};
       const method = paymentEntity.method || "online_upi";
 
-      const studentId = notes.studentId;
-      const admissionNo = notes.admissionNo;
-      const feeMonthId = notes.feeMonthId;
-
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
       const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
       const admin = createClient(supabaseUrl, serviceRoleKey, {
         auth: { autoRefreshToken: false, persistSession: false },
       });
+
+      // =================================================================
+      // CASE 1: SCHOOL SOFTWARE SUBSCRIPTION / JOINING FEE PAYMENT
+      // (Bypasses human admin intervention and activates school immediately)
+      // =================================================================
+      const isSubscription =
+        notes.isSubscription === "true" ||
+        notes.type === "software_subscription" ||
+        Boolean(notes.orgId && !notes.studentId);
+
+      if (isSubscription && notes.orgId) {
+        console.log(`Razorpay webhook: Auto-approving software subscription for org: ${notes.orgId}`);
+        const subApproval = await autoApproveSubscriptionPayment({
+          admin,
+          orgId: String(notes.orgId),
+          amount: amountInRupees,
+          paymentId: String(paymentId),
+          studentLimit: Number(notes.studentLimit || 100),
+          paymentCategory: String(notes.paymentCategory || "monthly"),
+          joiningFeePortion: Number(notes.joiningFeePortion || 0),
+          couponCode: notes.couponCode || undefined,
+          discountAmount: Number(notes.discountAmount || 0),
+          walletDeduction: Number(notes.walletDeduction || 0),
+          plan: String(notes.plan || "standard"),
+          notes: `Webhook auto-confirmed subscription via Razorpay (${paymentId})`,
+        });
+
+        return NextResponse.json({
+          status: "ok",
+          type: "subscription_approved",
+          subApproval,
+        });
+      }
+
+      // =================================================================
+      // CASE 2: STUDENT SCHOOL FEES PAYMENT
+      // =================================================================
+      const studentId = notes.studentId;
+      const admissionNo = notes.admissionNo;
+      const feeMonthId = notes.feeMonthId;
 
       // 1. Check idempotency: has this payment already been recorded?
       const { data: existing } = await admin
