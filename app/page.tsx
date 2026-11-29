@@ -18,16 +18,18 @@ import {
   CreditCard,
   Download,
   GraduationCap,
+  HelpCircle,
   Layers,
   Lock,
   MessageCircle,
+  Phone,
   Printer,
+  QrCode,
   Search,
   Send,
   ShieldCheck,
   Sliders,
   Smartphone,
-  Sparkles,
   Star,
   TrendingUp,
   Users,
@@ -48,9 +50,9 @@ export default function Home() {
     contact_phone: "+91 79031 78550",
     contact_email: "edutechlab@gmail.com",
     brand_name: "EduTechLab",
-    brand_tagline: "Bharat Ka Sabse Fast & Aasan School Management Software",
+    brand_tagline: "School Management System for Bharat",
     company_address: "India",
-    announcement_text: "NEW v2.0: Bharat Ka Sabse Fast & Aasan School Management Software • Risk-Free Trial!",
+    announcement_text: "Version 2.0 release: Zero-delay mobile attendance and instant UPI fee receipts.",
     announcement_active: true,
     standard_rate: 5,
     pro_rate: 7,
@@ -166,9 +168,10 @@ export default function Home() {
   }, []);
 
   // Pricing Calculation based on Transparent Model: Standard vs Pro
-  const ratePerStudent = selectedPlanType === "standard" ? platformSettings.standard_rate : platformSettings.pro_rate;
-  // Large School Max Cap: Badi schools (400-600+ students) ke liye flat ceiling cap
-  // Standard plan max ₹1,699/mo (₹19,999/yr), Pro plan max ₹2,199/mo (₹24,999/yr)
+  const ratePerStudent =
+    selectedPlanType === "standard"
+      ? platformSettings.standard_rate
+      : platformSettings.pro_rate;
   const maxCapMonthly = selectedPlanType === "standard" ? 1699 : 2199;
   const uncappedCost = studentCount * ratePerStudent;
   const isCapApplied = uncappedCost > maxCapMonthly;
@@ -182,226 +185,172 @@ export default function Home() {
   );
 
   return (
-    <main className="min-h-screen bg-white text-slate-900 selection:bg-purple-100 selection:text-purple-900">
-      {/* Dynamic Bright Ambient Background Mesh */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 h-[550px] w-[1100px] rounded-full bg-gradient-to-tr from-purple-200/50 via-indigo-100/40 to-teal-100/50 blur-[130px]" />
-        <div className="absolute top-[850px] -left-48 h-[500px] w-[600px] rounded-full bg-blue-100/40 blur-[140px]" />
-        <div className="absolute top-[1900px] -right-48 h-[600px] w-[700px] rounded-full bg-purple-100/40 blur-[150px]" />
-      </div>
-
-      {/* 1. TOP ANNOUNCEMENT TICKER (DYNAMICALLY CONTROLLED BY SUPER ADMIN) */}
+    <main className="min-h-screen bg-white text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+      {/* 1. TOP ANNOUNCEMENT BAR */}
       {platformSettings.announcement_active && (
-        <div className="relative z-30 border-b border-purple-100 bg-gradient-to-r from-purple-50 via-indigo-50/80 to-teal-50 px-4 py-2.5 text-center">
-          <div className="mx-auto flex max-w-7xl items-center justify-center gap-2 text-xs font-semibold text-purple-900 flex-wrap">
-            <span className="inline-flex items-center gap-1 rounded-full bg-purple-600 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
-              <Sparkles size={11} /> NEW
+        <div className="relative z-30 border-b border-slate-200 bg-slate-50 px-4 py-2 text-center">
+          <div className="mx-auto flex max-w-7xl items-center justify-center gap-2 text-xs text-slate-700 flex-wrap">
+            <span className="inline-flex items-center gap-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-800 tracking-wide">
+              UPDATE
             </span>
             <span>{platformSettings.announcement_text}</span>
             <Link
               href="/register"
-              className="ml-1 inline-flex items-center gap-1 font-bold text-purple-700 underline underline-offset-4 hover:text-purple-950 transition"
+              className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
             >
-              <span>15-Day Free Trial</span>
+              <span>15-day free trial</span>
               <ArrowRight size={12} />
             </Link>
           </div>
         </div>
       )}
 
-      {/* 2. MODERN STICKY NAVBAR (CRISP & BRIGHT) */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl transition">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
+      {/* 2. QUIET, CLEAN NAVBAR */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5 sm:px-8">
           {/* Brand Logo */}
-          <Link href="/" className="group flex items-center gap-2.5">
-            <div className="relative h-10 w-10 overflow-hidden rounded-2xl bg-white border border-slate-200 p-0.5 shadow-md shadow-purple-500/10 group-hover:scale-105 transition-transform flex items-center justify-center">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="h-9 w-9 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-1 flex items-center justify-center">
               <img
                 src="/icons/icon-192.png"
                 alt="EduTechLab Logo"
-                className="h-full w-full object-contain rounded-xl"
+                className="h-full w-full object-contain rounded-lg"
               />
             </div>
-            <div>
-              <span className="text-lg font-black tracking-tight text-slate-900">
-                EduTech<span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">Lab</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-base font-bold tracking-tight text-slate-900">
+                {platformSettings.brand_name}
               </span>
-              <span className="hidden sm:inline-block ml-2 rounded-md bg-purple-100 px-1.5 py-0.5 text-[9px] font-extrabold text-purple-800 uppercase tracking-widest">
-                PRO
+              <span className="hidden sm:inline-block rounded border border-slate-200 bg-slate-100 px-1.5 py-0.2 text-[10px] font-medium text-slate-600">
+                v2.0
               </span>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden items-center gap-8 text-xs font-bold text-slate-600 md:flex">
-            <a href="#features" className="hover:text-purple-600 transition">Features</a>
-            <a href="#demo" className="hover:text-purple-600 transition">Live Demo</a>
-            <a href="#calculator" className="flex items-center gap-1 text-purple-700 font-extrabold hover:text-purple-900 transition">
-              <Sliders size={13} className="text-purple-600" />
-              <span>Pricing Calculator</span>
+          {/* Navigation Links */}
+          <nav className="hidden items-center gap-7 text-xs font-medium text-slate-600 md:flex">
+            <a href="#demo" className="hover:text-slate-900 transition-colors">
+              Platform preview
             </a>
-            <a href="#institutes" className="hover:text-purple-600 transition">For Institutes</a>
-            <a href="#faq" className="hover:text-purple-600 transition">FAQ</a>
+            <a href="#calculator" className="hover:text-slate-900 transition-colors">
+              Pricing calculator
+            </a>
+            <a href="#institutes" className="hover:text-slate-900 transition-colors">
+              Institutes
+            </a>
+            <a href="#faq" className="hover:text-slate-900 transition-colors">
+              FAQ
+            </a>
           </nav>
 
           {/* Action CTAs */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <InstallButton className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100 transition shadow-sm" />
+          <div className="flex items-center gap-2.5">
+            <InstallButton className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-xs" />
             <Link
               href="/login"
-              className="rounded-xl px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-purple-700 hover:bg-purple-50 transition"
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-950 transition-colors"
             >
-              Sign In
+              Sign in
             </Link>
             <Link
               href="/register"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-purple-600/25 hover:from-purple-500 hover:to-indigo-500 transition hover:-translate-y-0.5 active:translate-y-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 transition-colors"
             >
-              <span>Start Free Trial</span>
+              <span>Get started</span>
               <ArrowRight size={13} />
             </Link>
           </div>
         </div>
       </header>
 
-      {/* 3. HERO SECTION (HIGH CONVERSION & ENERGETIC) */}
-      <section className="relative px-5 pt-12 pb-20 sm:px-8 sm:pt-20 lg:pt-24 overflow-hidden">
-        <div className="mx-auto max-w-6xl text-center relative z-10">
-          {/* Trust Badge with Live Pulse */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-purple-200 bg-white px-4 py-1.5 text-xs font-bold text-purple-900 shadow-sm shadow-purple-500/10">
-            <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Trusted by 150+ Leading Schools, Coaching Centers & Madrasas</span>
+      {/* 3. HERO SECTION */}
+      <section className="relative px-6 pt-16 pb-16 sm:px-8 sm:pt-20 lg:pt-24 border-b border-slate-100">
+        <div className="mx-auto max-w-4xl text-center">
+          {/* Trust Badge */}
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs text-slate-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+            <span>Serving 150+ schools, coaching centers & madrasas</span>
             <span className="text-slate-300">•</span>
-            <span className="text-purple-700">100% Mobile Ready</span>
+            <span className="text-slate-600">Mobile ready</span>
           </div>
 
-          {/* Floating Glass Proof Badges */}
-          <div className="hidden xl:block absolute -left-12 top-24 z-20 animate-bounce [animation-duration:5s]">
-            <div className="flex items-center gap-3 rounded-2xl border border-purple-200/80 bg-white/95 px-4 py-3 shadow-xl shadow-purple-900/10 backdrop-blur-md">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
-                <CheckCircle2 size={20} />
-              </div>
-              <div className="text-left">
-                <div className="text-xs font-black text-slate-900">₹45,000 Fees Received</div>
-                <div className="text-[10px] font-semibold text-emerald-600">WhatsApp Receipt Sent Instantly</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="hidden xl:block absolute -right-12 top-36 z-20 animate-bounce [animation-duration:6s]">
-            <div className="flex items-center gap-3 rounded-2xl border border-indigo-200/80 bg-white/95 px-4 py-3 shadow-xl shadow-indigo-900/10 backdrop-blur-md">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-purple-50 text-purple-600">
-                <Smartphone size={20} />
-              </div>
-              <div className="text-left">
-                <div className="text-xs font-black text-slate-900">100% Mobile Ready</div>
-                <div className="text-[10px] font-semibold text-purple-600">Teachers Take Haziri in 1-Click</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bold, Commanding Headline */}
-          <h1 className="mt-6 text-4xl font-black tracking-tight text-slate-900 sm:text-6xl lg:text-7xl leading-[1.08]">
-            Apne Institute Ko Banayein{" "}
-            <br className="hidden sm:block" />
-            <span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-teal-600 bg-clip-text text-transparent">
-              100% Digital, Fast Aur Tension-Free.
-            </span>
+          {/* Headline */}
+          <h1 className="mt-6 text-3xl font-bold tracking-tight text-slate-900 sm:text-5xl lg:text-6xl leading-[1.12]">
+            School management software designed for speed and clarity
           </h1>
 
-          {/* High-Clarity Subtitle */}
-          <p className="mx-auto mt-6 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base sm:leading-8 font-medium">
-            Admissions, Mobile Haziri (Attendance), UPI QR Fees Receipts, Marksheets,
-            aur Parents Portal — sab kuch ek simple app me.
-            Kagaz ke registers aur spreadsheets ko hamesha ke liye alvida kahein.
+          {/* Subtitle */}
+          <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base sm:leading-7">
+            Admissions, 1-click mobile attendance, direct UPI fee receipts, and parent portal.
+            Clean, reliable, and runs smoothly on any basic smartphone.
           </p>
 
-          {/* Action Button Row */}
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+          {/* Primary Action Row */}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/register"
-              className="group inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-purple-600 via-[#6657e8] to-indigo-600 px-7 py-4 text-sm font-extrabold text-white shadow-xl shadow-purple-600/30 hover:from-purple-500 hover:to-indigo-500 transition hover:-translate-y-1"
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 transition-colors"
             >
-              <span>Free Trial Shuru Karein (No Card Needed)</span>
-              <ArrowRight size={16} className="transition group-hover:translate-x-1" />
+              <span>Start 15-day free trial</span>
+              <ArrowRight size={15} />
             </Link>
 
             <a
               href="#calculator"
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-4 text-sm font-bold text-slate-700 shadow-sm hover:border-purple-300 hover:bg-purple-50/50 hover:text-purple-700 transition"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
             >
-              <Sliders size={16} className="text-purple-600" />
-              <span>Monthly Kharcha Calculate Karein</span>
+              <Sliders size={15} className="text-slate-500" />
+              <span>Calculate monthly fee</span>
             </a>
           </div>
 
-          {/* 4-Pillar High-Trust Metric Cards */}
-          <div className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 max-w-4xl mx-auto">
-            <div className="rounded-2xl border border-purple-100 bg-white/80 p-4 shadow-sm backdrop-blur">
-              <div className="text-2xl sm:text-3xl font-black text-purple-700">150+</div>
-              <div className="text-xs font-bold text-slate-700 mt-0.5">Active Institutes</div>
-              <div className="text-[10px] text-slate-400 font-medium">Schools & Madrasas</div>
+          {/* 4 Grounded Metric Cards */}
+          <div className="mt-14 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 max-w-3xl mx-auto text-left">
+            <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
+              <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums">150+</div>
+              <div className="text-xs font-semibold text-slate-800 mt-0.5">Institutes</div>
+              <div className="text-[11px] text-slate-500">Schools & madrasas</div>
             </div>
-            <div className="rounded-2xl border border-indigo-100 bg-white/80 p-4 shadow-sm backdrop-blur">
-              <div className="text-2xl sm:text-3xl font-black text-indigo-700">2 Mins</div>
-              <div className="text-xs font-bold text-slate-700 mt-0.5">Quick Setup</div>
-              <div className="text-[10px] text-slate-400 font-medium">Zero training required</div>
+            <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
+              <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums">2 min</div>
+              <div className="text-xs font-semibold text-slate-800 mt-0.5">Setup time</div>
+              <div className="text-[11px] text-slate-500">Zero training required</div>
             </div>
-            <div className="rounded-2xl border border-teal-100 bg-white/80 p-4 shadow-sm backdrop-blur">
-              <div className="text-2xl sm:text-3xl font-black text-teal-700">₹5 - ₹7/Child</div>
-              <div className="text-xs font-bold text-slate-700 mt-0.5">Standard & Pro Plans</div>
-              <div className="text-[10px] text-slate-400 font-medium">Monthly / Yearly Billing</div>
+            <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
+              <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums">₹5 - ₹7</div>
+              <div className="text-xs font-semibold text-slate-800 mt-0.5">Per student / month</div>
+              <div className="text-[11px] text-slate-500">Standard & pro tiers</div>
             </div>
-            <div className="rounded-2xl border border-emerald-100 bg-white/80 p-4 shadow-sm backdrop-blur">
-              <div className="text-2xl sm:text-3xl font-black text-emerald-700">100%</div>
-              <div className="text-xs font-bold text-slate-700 mt-0.5">Cloud Safe</div>
-              <div className="text-[10px] text-slate-400 font-medium">Automatic daily backup</div>
+            <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
+              <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums">100%</div>
+              <div className="text-xs font-semibold text-slate-800 mt-0.5">Cloud safe</div>
+              <div className="text-[11px] text-slate-500">Daily auto backup</div>
             </div>
-          </div>
-
-          {/* Social Proof & Trust Badges */}
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs font-bold text-slate-600">
-            <span className="flex items-center gap-1 text-amber-500">
-              <Star size={14} className="fill-amber-400 text-amber-400" />
-              <Star size={14} className="fill-amber-400 text-amber-400" />
-              <Star size={14} className="fill-amber-400 text-amber-400" />
-              <Star size={14} className="fill-amber-400 text-amber-400" />
-              <Star size={14} className="fill-amber-400 text-amber-400" />
-              <strong className="text-slate-800 ml-1">4.9 / 5 Rating</strong>
-            </span>
-            <span className="flex items-center gap-1.5 text-slate-700">
-              <CheckCircle2 size={15} className="text-emerald-600" /> Starting Sirf ₹5/child/mahina
-            </span>
-            <span className="flex items-center gap-1.5 text-slate-700">
-              <CheckCircle2 size={15} className="text-emerald-600" /> Zero Setup Fees
-            </span>
-            <span className="flex items-center gap-1.5 text-slate-700">
-              <CheckCircle2 size={15} className="text-emerald-600" /> Mobile Par Direct Install
-            </span>
           </div>
         </div>
 
-        {/* 4. INTERACTIVE LIVE PLATFORM DEMO PREVIEW (BRIGHT & STUNNING) */}
-        <div id="demo" className="mx-auto mt-14 max-w-5xl relative z-10">
-          <div className="rounded-3xl border border-slate-200 bg-white p-2 sm:p-3 shadow-[0_25px_70px_rgba(102,87,232,0.12)]">
-            {/* Top Interactive Feature Tabs */}
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/90 px-4 py-3 rounded-t-[20px] overflow-x-auto gap-2">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-rose-400" />
-                <span className="h-3 w-3 rounded-full bg-amber-400" />
-                <span className="h-3 w-3 rounded-full bg-emerald-400" />
-                <span className="ml-2 text-xs font-bold text-slate-700 hidden sm:inline">
-                  EduTechLab Live Platform Simulation
+        {/* 4. INTERACTIVE LIVE PLATFORM DEMO (THE CRAFT MOMENT) */}
+        <div id="demo" className="mx-auto mt-14 max-w-4xl">
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            {/* Window Chrome Header */}
+            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 overflow-x-auto gap-3">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="ml-2 text-xs font-medium text-slate-500 hidden sm:inline">
+                  Interactive simulation
                 </span>
               </div>
 
-              {/* Clickable Feature Tabs */}
-              <div className="flex items-center gap-1.5">
+              {/* Simulation Feature Tabs */}
+              <div className="flex items-center gap-1 shrink-0">
                 {[
                   { id: "attendance", label: "Mobile Haziri", icon: ClipboardCheck },
-                  { id: "fees", label: "UPI Fees & QR", icon: WalletCards },
-                  { id: "exams", label: "Report Cards", icon: Award },
-                  { id: "parents", label: "Parents Portal", icon: MessageCircle },
-                  { id: "app", label: "Mobile PWA App", icon: Smartphone },
+                  { id: "fees", label: "Fee Receipts", icon: WalletCards },
+                  { id: "exams", label: "Marksheets", icon: Award },
+                  { id: "parents", label: "Parent Portal", icon: MessageCircle },
+                  { id: "app", label: "Mobile App", icon: Smartphone },
                 ].map((tab) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.id;
@@ -409,13 +358,13 @@ export default function Home() {
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id as any)}
-                      className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition whitespace-nowrap ${
+                      className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                         isActive
-                          ? "bg-purple-600 text-white shadow-md shadow-purple-600/25"
-                          : "text-slate-600 hover:text-slate-900 hover:bg-white"
+                          ? "bg-slate-900 text-white"
+                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
                       }`}
                     >
-                      <Icon size={14} />
+                      <Icon size={13} />
                       <span>{tab.label}</span>
                     </button>
                   );
@@ -423,239 +372,228 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Dynamic Interactive Preview Canvas */}
-            <div className="p-5 sm:p-8 min-h-[380px] bg-[#fbfcfd] rounded-b-[20px]">
+            {/* Simulation Canvas */}
+            <div className="p-5 sm:p-6 min-h-[340px] bg-slate-50/30">
               {/* TAB 1: ATTENDANCE */}
               {activeTab === "attendance" && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
-                      <span className="inline-block text-[11px] font-extrabold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md">
-                        1-Click Mobile Haziri
-                      </span>
-                      <h3 className="text-xl font-bold text-slate-900 mt-1">
-                        Class 10-A Today: 44 Present, 2 Absent
+                      <div className="text-xs text-slate-500 font-medium">Daily attendance sheet</div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        Class 10-A: 44 Present, 2 Absent
                       </h3>
                     </div>
-                    <div className="flex gap-2">
-                      <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-700">
-                        95.6% Marked
+                    <div className="flex gap-2 text-xs font-mono">
+                      <span className="rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-800 font-semibold">
+                        95.6% attendance
                       </span>
-                      <span className="rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-1.5 text-xs font-bold text-purple-700">
-                        Time: 08:35 AM
+                      <span className="rounded border border-slate-200 bg-white px-2.5 py-1 text-slate-600">
+                        08:35 AM
                       </span>
                     </div>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-3 pt-2">
+                  <div className="grid gap-2.5 sm:grid-cols-3">
                     {[
-                      { name: "Aarav Sharma", roll: "Roll #01", status: "Present", color: "bg-emerald-100 text-emerald-800" },
-                      { name: "Zoya Siddiqui", roll: "Roll #02", status: "Present", color: "bg-emerald-100 text-emerald-800" },
-                      { name: "Rahul Verma", roll: "Roll #03", status: "Absent", color: "bg-rose-100 text-rose-800" },
+                      { name: "Aarav Sharma", roll: "Roll 01", status: "Present", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+                      { name: "Zoya Siddiqui", roll: "Roll 02", status: "Present", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+                      { name: "Rahul Verma", roll: "Roll 03", status: "Absent", badge: "bg-rose-50 text-rose-800 border-rose-200" },
                     ].map((st, i) => (
-                      <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex items-center justify-between">
+                      <div key={i} className="rounded-xl border border-slate-200/90 bg-white p-3.5 flex items-center justify-between shadow-xs">
                         <div>
-                          <p className="font-bold text-sm text-slate-900">{st.name}</p>
-                          <p className="text-xs text-slate-400 font-medium">{st.roll}</p>
+                          <p className="font-semibold text-xs text-slate-900">{st.name}</p>
+                          <p className="text-[11px] text-slate-500 font-mono">{st.roll}</p>
                         </div>
-                        <span className={`rounded-xl px-2.5 py-1 text-xs font-bold ${st.color}`}>
+                        <span className={`rounded border px-2 py-0.5 text-[11px] font-medium ${st.badge}`}>
                           {st.status}
                         </span>
                       </div>
                     ))}
                   </div>
 
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-center justify-between text-xs text-emerald-900">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-center justify-between text-xs text-slate-700 shadow-xs">
                     <span className="flex items-center gap-2">
-                      <Send size={15} className="text-emerald-600" />
-                      <strong>Automated WhatsApp Alert:</strong> Absent bachche Rahul ke father ko WhatsApp par turant msg chala gaya: <em>"Aadarniya Abhibhavak, Rahul aaj school me anupasthit hai."</em>
+                      <Send size={14} className="text-indigo-600 shrink-0" />
+                      <span><strong>Automated parent alert:</strong> WhatsApp notification dispatched for absent students immediately.</span>
                     </span>
-                    <span className="font-bold text-emerald-700 shrink-0 hidden sm:inline">Delivered ✓✓</span>
+                    <span className="text-[11px] font-mono text-emerald-700 font-semibold shrink-0 hidden sm:inline">Delivered</span>
                   </div>
                 </div>
               )}
 
-              {/* TAB 2: FEES & UPI QR */}
+              {/* TAB 2: FEES */}
               {activeTab === "fees" && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
-                      <span className="inline-block text-[11px] font-extrabold uppercase tracking-wider text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">
-                        Digital Fee Collection
-                      </span>
-                      <h3 className="text-xl font-bold text-slate-900 mt-1">
-                        Institute UPI QR Code & Instant PDF Receipts
+                      <div className="text-xs text-slate-500 font-medium">Digital fee counter</div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        Instant UPI payment & PDF receipt generation
                       </h3>
                     </div>
-                    <span className="rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-1.5 text-xs font-bold text-teal-800">
-                      ₹3,42,000 Collected This Month
+                    <span className="rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-mono font-semibold text-indigo-900">
+                      ₹3,42,000 collected
                     </span>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-3 pt-2">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <p className="text-xs font-semibold text-slate-500">Total Fees Received</p>
-                      <p className="text-2xl font-black text-slate-900 mt-1">₹3,42,000</p>
-                      <p className="text-[11px] text-emerald-600 font-bold mt-1">↑ 18% Higher collection</p>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+                      <p className="text-[11px] text-slate-500 font-medium">Received this month</p>
+                      <p className="text-xl font-bold text-slate-900 font-mono mt-0.5">₹3,42,000</p>
+                      <p className="text-[11px] text-emerald-700 font-medium mt-1">18% faster than registers</p>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <p className="text-xs font-semibold text-slate-500">Pending Dues</p>
-                      <p className="text-2xl font-black text-rose-600 mt-1">₹38,000</p>
-                      <p className="text-[11px] text-slate-400 font-medium mt-1">14 Students remaining</p>
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+                      <p className="text-[11px] text-slate-500 font-medium">Pending dues</p>
+                      <p className="text-xl font-bold text-rose-700 font-mono mt-0.5">₹38,000</p>
+                      <p className="text-[11px] text-slate-500 font-medium mt-1">14 students remaining</p>
                     </div>
 
-                    <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-4 shadow-sm">
-                      <p className="text-xs font-semibold text-purple-700">Direct School QR</p>
-                      <p className="text-sm font-bold text-slate-900 mt-1">UPI: schooladmin@upi</p>
-                      <p className="text-[11px] text-purple-600 font-medium mt-1">Paisa direct school account me</p>
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+                      <p className="text-[11px] text-slate-500 font-medium">Direct UPI account</p>
+                      <p className="text-sm font-semibold text-slate-900 font-mono mt-1">school@upi</p>
+                      <p className="text-[11px] text-slate-500 font-medium mt-1">Transferred directly to school</p>
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 flex items-center justify-between text-xs text-teal-900">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-center justify-between text-xs text-slate-700 shadow-xs">
                     <span className="flex items-center gap-2">
-                      <Printer size={15} className="text-teal-600" />
-                      <strong>Digital Receipt:</strong> Parent jaise hi fee pay karta hai, system WhatsApp par official branded PDF receipt generate karke de deta hai.
+                      <Printer size={14} className="text-indigo-600 shrink-0" />
+                      <span><strong>Thermal & A4 slips:</strong> Parents receive digital PDF receipts on WhatsApp upon fee confirmation.</span>
                     </span>
-                    <span className="font-bold text-teal-700 shrink-0">1-Click PDF</span>
+                    <span className="text-[11px] font-mono text-slate-600 shrink-0">Official receipt</span>
                   </div>
                 </div>
               )}
 
-              {/* TAB 3: REPORT CARDS */}
+              {/* TAB 3: EXAMS */}
               {activeTab === "exams" && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
-                      <span className="inline-block text-[11px] font-extrabold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md">
-                        Exam & Result Engine
-                      </span>
-                      <h3 className="text-xl font-bold text-slate-900 mt-1">
-                        Auto Calculated Grade, Percentage & Rank
+                      <div className="text-xs text-slate-500 font-medium">Examination engine</div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        Automatic marksheet, rank & grade tabulation
                       </h3>
                     </div>
-                    <span className="rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-1.5 text-xs font-bold text-purple-700">
-                      Print Ready PDF
+                    <span className="rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-mono text-slate-700">
+                      CBSE / State format
                     </span>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2 pt-2">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
-                      <div className="flex justify-between items-center text-sm font-bold text-slate-900">
-                        <span>Zaid Khan (Roll #01)</span>
-                        <span className="text-emerald-600 font-bold">94.2% • Grade A+ (Rank 1)</span>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs space-y-2">
+                      <div className="flex justify-between items-center text-xs font-semibold text-slate-900 border-b border-slate-100 pb-1.5">
+                        <span>Zaid Khan (Roll 01)</span>
+                        <span className="text-emerald-700 font-mono">94.2% • Grade A+ (Rank 1)</span>
                       </div>
-                      <div className="text-xs text-slate-600 space-y-1.5 pt-1">
-                        <div className="flex justify-between"><span>Mathematics</span><span className="font-mono font-bold text-slate-900">98 / 100</span></div>
-                        <div className="flex justify-between"><span>Science</span><span className="font-mono font-bold text-slate-900">95 / 100</span></div>
-                        <div className="flex justify-between"><span>English</span><span className="font-mono font-bold text-slate-900">89 / 100</span></div>
+                      <div className="text-xs text-slate-600 space-y-1 font-mono text-[11px]">
+                        <div className="flex justify-between"><span>Mathematics</span><span className="text-slate-900 font-semibold">98 / 100</span></div>
+                        <div className="flex justify-between"><span>Science</span><span className="text-slate-900 font-semibold">95 / 100</span></div>
+                        <div className="flex justify-between"><span>English</span><span className="text-slate-900 font-semibold">89 / 100</span></div>
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
-                      <div className="flex justify-between items-center text-sm font-bold text-slate-900">
-                        <span>Ananya Gupta (Roll #02)</span>
-                        <span className="text-emerald-600 font-bold">91.0% • Grade A (Rank 2)</span>
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs space-y-2">
+                      <div className="flex justify-between items-center text-xs font-semibold text-slate-900 border-b border-slate-100 pb-1.5">
+                        <span>Ananya Gupta (Roll 02)</span>
+                        <span className="text-emerald-700 font-mono">91.0% • Grade A (Rank 2)</span>
                       </div>
-                      <div className="text-xs text-slate-600 space-y-1.5 pt-1">
-                        <div className="flex justify-between"><span>Mathematics</span><span className="font-mono font-bold text-slate-900">92 / 100</span></div>
-                        <div className="flex justify-between"><span>Science</span><span className="font-mono font-bold text-slate-900">91 / 100</span></div>
-                        <div className="flex justify-between"><span>English</span><span className="font-mono font-bold text-slate-900">90 / 100</span></div>
+                      <div className="text-xs text-slate-600 space-y-1 font-mono text-[11px]">
+                        <div className="flex justify-between"><span>Mathematics</span><span className="text-slate-900 font-semibold">92 / 100</span></div>
+                        <div className="flex justify-between"><span>Science</span><span className="text-slate-900 font-semibold">91 / 100</span></div>
+                        <div className="flex justify-between"><span>English</span><span className="text-slate-900 font-semibold">90 / 100</span></div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-purple-200 bg-purple-50/70 p-4 text-xs text-purple-900 flex items-center justify-between">
-                    <span>Teachers ko calculator lekar baithne ki jarurat nahi. Sirf number bharein, system rank aur percentage khud bana deta hai.</span>
-                    <span className="font-bold text-purple-700 shrink-0">Zero Errors</span>
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs text-slate-700 shadow-xs">
+                    Teachers enter numbers; the engine handles percentages, division, ranks, and QR-verified print templates.
                   </div>
                 </div>
               )}
 
-              {/* TAB 4: PARENT PORTAL */}
+              {/* TAB 4: PARENTS */}
               {activeTab === "parents" && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
-                      <span className="inline-block text-[11px] font-extrabold uppercase tracking-wider text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">
-                        Zero-Password Parent Portal
-                      </span>
-                      <h3 className="text-xl font-bold text-slate-900 mt-1">
-                        Parents Apne Mobile Par Live Record Dekhein
+                      <div className="text-xs text-slate-500 font-medium">Guardian access</div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        Zero-password student records portal
                       </h3>
                     </div>
                     <Link
                       href="/parent-portal"
-                      className="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-slate-800 transition"
+                      className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
                     >
-                      Open Live Portal →
+                      Open portal →
                     </Link>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-3 pt-2">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <p className="text-xs text-slate-400 font-medium">Daily Attendance</p>
-                      <p className="text-xl font-bold text-slate-900 mt-1">96% Overall</p>
-                      <p className="text-[11px] text-emerald-600 font-bold mt-1">Upsthit / Present</p>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+                      <p className="text-[11px] text-slate-500 font-medium">Attendance</p>
+                      <p className="text-base font-bold text-slate-900 font-mono mt-0.5">96% overall</p>
+                      <p className="text-[11px] text-emerald-700 font-medium mt-1">Consistent attendance</p>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <p className="text-xs text-slate-400 font-medium">Fee Receipts</p>
-                      <p className="text-xl font-bold text-emerald-600 mt-1">Paid Up-to-date</p>
-                      <p className="text-[11px] text-slate-500 mt-1">Receipt available to print</p>
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+                      <p className="text-[11px] text-slate-500 font-medium">Fee status</p>
+                      <p className="text-base font-bold text-emerald-700 font-mono mt-0.5">Paid up to date</p>
+                      <p className="text-[11px] text-slate-500 font-medium mt-1">Receipt available to print</p>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <p className="text-xs text-slate-400 font-medium">School Notices</p>
-                      <p className="text-sm font-bold text-slate-900 mt-1">Winter Vacation Notice</p>
-                      <p className="text-[11px] text-purple-600 font-medium mt-1">From 24th December</p>
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+                      <p className="text-[11px] text-slate-500 font-medium">School notice</p>
+                      <p className="text-xs font-semibold text-slate-900 mt-1">Winter vacation notice</p>
+                      <p className="text-[11px] text-slate-500 font-medium mt-1">From 24th December</p>
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 text-xs text-teal-900">
-                    Parents ko koi app download kiye bina direct admission number se apne bachche ki report live dikhti hai. Phone call karne ki jhanjhat khatam!
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs text-slate-700 shadow-xs">
+                    Parents enter their child's admission number to check attendance, fee slips, and report cards without complex logins.
                   </div>
                 </div>
               )}
 
-              {/* TAB 5: MOBILE PWA APP */}
+              {/* TAB 5: MOBILE PWA */}
               {activeTab === "app" && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
-                      <span className="inline-block text-[11px] font-extrabold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md">
-                        Direct Mobile App (PWA)
-                      </span>
-                      <h3 className="text-xl font-bold text-slate-900 mt-1">
-                        Android & iPhone Home Screen Par 1-Click Install
+                      <div className="text-xs text-slate-500 font-medium">Progressive Web Application</div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        1-click home screen installation on Android and iOS
                       </h3>
                     </div>
-                    <InstallButton className="rounded-xl bg-purple-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-purple-600/25 hover:bg-purple-700 transition" />
+                    <InstallButton className="rounded-md bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors shadow-xs" />
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-3 pt-2">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <div className="grid h-10 w-10 place-items-center rounded-xl bg-teal-50 text-teal-600">
-                        <Smartphone size={20} />
-                      </div>
-                      <h4 className="font-bold text-sm text-slate-900 mt-3">Zero Play Store Fees</h4>
-                      <p className="text-xs text-slate-500 mt-1 leading-5">Client ya teachers ko koi bada app download karne ki jarurat nahi.</p>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+                      <Smartphone size={16} className="text-indigo-600 mb-2" />
+                      <h4 className="font-semibold text-xs text-slate-900">Zero App Store friction</h4>
+                      <p className="text-[11px] text-slate-600 mt-1 leading-normal">
+                        Teachers and staff do not need to download heavy files from app stores.
+                      </p>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <div className="grid h-10 w-10 place-items-center rounded-xl bg-purple-50 text-purple-600">
-                        <Zap size={20} />
-                      </div>
-                      <h4 className="font-bold text-sm text-slate-900 mt-3">1-Year Persistent Login</h4>
-                      <p className="text-xs text-slate-500 mt-1 leading-5">Baar baar ID password nahi maangta, direct native app ki tarah chalta hai.</p>
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+                      <Zap size={16} className="text-indigo-600 mb-2" />
+                      <h4 className="font-semibold text-xs text-slate-900">Persistent authentication</h4>
+                      <p className="text-[11px] text-slate-600 mt-1 leading-normal">
+                        Remains securely logged in on teacher devices like a native mobile app.
+                      </p>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                      <div className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-                        <ShieldCheck size={20} />
-                      </div>
-                      <h4 className="font-bold text-sm text-slate-900 mt-3">100% Secure Cloud Backup</h4>
-                      <p className="text-xs text-slate-500 mt-1 leading-5">Aapke school ka sara record encrypted aur bank-grade cloud par safe rehta hai.</p>
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+                      <ShieldCheck size={16} className="text-indigo-600 mb-2" />
+                      <h4 className="font-semibold text-xs text-slate-900">Cloud synchronization</h4>
+                      <p className="text-[11px] text-slate-600 mt-1 leading-normal">
+                        All student records sync securely with cloud servers in real time.
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -665,230 +603,218 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 5. CURIOSITY MAGNET: BRIGHT INTERACTIVE PRICING CALCULATOR */}
-      <section id="calculator" className="relative border-y border-purple-100 bg-gradient-to-b from-purple-50/40 via-white to-indigo-50/40 px-5 py-24 sm:px-8">
-        <div className="mx-auto max-w-5xl">
+      {/* 5. PRICING CALCULATOR SECTION */}
+      <section id="calculator" className="px-6 py-20 sm:px-8 bg-slate-50/50 border-b border-slate-200">
+        <div className="mx-auto max-w-4xl">
           <div className="text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-3.5 py-1 text-xs font-bold text-purple-800 border border-purple-200">
-              <Sliders size={13} /> Transparent Per-Child Pricing &bull; Zero Hidden Costs
+            <span className="rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700">
+              Transparent per-student pricing
             </span>
-            <h2 className="mt-4 text-3xl font-extrabold sm:text-5xl text-slate-900 tracking-tight">
-              Aapke School Ke Liye 2 Simple & Affordable Plans
+            <h2 className="mt-3 text-2xl sm:text-4xl font-bold text-slate-900 tracking-tight">
+              Two simple plans tailored to your institution
             </h2>
-            <p className="mx-auto mt-3 max-w-2xl text-sm text-slate-600 font-medium">
-              Aap jitne bachche padhate hain, sirf utna pay karein. No heavy annual software contracts, zero server fees, aur cancel anytime!
+            <p className="mx-auto mt-2 max-w-xl text-xs sm:text-sm text-slate-600">
+              Pay only for active enrolled students. No long-term lock-in contracts or surprise maintenance charges.
             </p>
           </div>
 
           {/* TWO SIDE-BY-SIDE PLAN CARDS */}
-          <div className="mt-12 grid gap-6 md:grid-cols-2">
-            {/* 1. STANDARD PLAN CARD */}
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            {/* Standard Plan */}
             <div
               onClick={() => setSelectedPlanType("standard")}
-              className={`relative cursor-pointer rounded-3xl border-2 p-6 sm:p-8 transition-all backdrop-blur-md flex flex-col justify-between ${
+              className={`cursor-pointer rounded-2xl border p-6 transition-all bg-white flex flex-col justify-between ${
                 selectedPlanType === "standard"
-                  ? "border-teal-500 bg-teal-50/30 shadow-xl shadow-teal-900/5 ring-4 ring-teal-500/10"
-                  : "border-slate-200 bg-white/90 hover:border-slate-300 shadow-sm"
+                  ? "border-slate-900 shadow-md ring-1 ring-slate-900"
+                  : "border-slate-200 hover:border-slate-300 shadow-xs"
               }`}
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-teal-100 px-3 py-1 text-xs font-black uppercase tracking-wider text-teal-800">
-                    Standard Plan
+                  <span className="rounded border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-800">
+                    Standard plan
                   </span>
-                  <span className="text-xs font-semibold text-slate-500">Core School Operations</span>
+                  <span className="text-xs text-slate-500 font-medium">Core operations</span>
                 </div>
 
-                <div className="mt-5 flex items-baseline gap-1.5">
-                  <span className="text-4xl sm:text-5xl font-black text-slate-900 font-mono">₹5</span>
-                  <span className="text-xs font-bold text-slate-500">/ student / month</span>
+                <div className="mt-4 flex items-baseline gap-1.5">
+                  <span className="text-3xl sm:text-4xl font-bold text-slate-900 font-mono tabular-nums">₹5</span>
+                  <span className="text-xs text-slate-500 font-medium">/ student / month</span>
                 </div>
-                <div className="mt-2 inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800 border border-teal-200">
-                  <ShieldCheck size={12} className="text-teal-600" />
-                  <span>Max Cap: Max ₹1,699/mo (₹19,999/yr) Flat Ceiling</span>
+                <div className="mt-1.5 inline-flex items-center gap-1 rounded bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600 border border-slate-200 font-mono">
+                  <span>Cap ceiling: ₹1,699/mo (₹19,999/yr)</span>
                 </div>
-                <p className="mt-2 text-xs text-slate-500 font-medium">
-                  Ideal for budget-conscious schools, tuition centres & simple registers.
+                <p className="mt-2 text-xs text-slate-600">
+                  Ideal for budget-conscious schools and coaching batches needing essential daily management.
                 </p>
 
-                {/* Standard Feature List */}
-                <div className="mt-6 space-y-3 pt-6 border-t border-slate-100 text-xs text-slate-700">
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-teal-600 shrink-0 mt-0.5" />
-                    <span><strong>Student & Parent Directory</strong> (Photos, Documents, Contact info)</span>
+                <div className="mt-5 space-y-2.5 pt-5 border-t border-slate-100 text-xs text-slate-700">
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-slate-900 shrink-0 mt-0.5" />
+                    <span>Student and parent directory with photo records</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-teal-600 shrink-0 mt-0.5" />
-                    <span><strong>Real-Time Attendance Register</strong> with Instant Auto-Save</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-slate-900 shrink-0 mt-0.5" />
+                    <span>Real-time attendance register with instant cloud auto-save</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-teal-600 shrink-0 mt-0.5" />
-                    <span><strong>Fees Collection & Defaulters</strong> with A4 / Thermal 80mm Receipts</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-slate-900 shrink-0 mt-0.5" />
+                    <span>Fee collection with A4 and thermal receipt printing</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-teal-600 shrink-0 mt-0.5" />
-                    <span><strong>1-Click WhatsApp Parent Alerts</strong> (Absent alerts & Circulars)</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-slate-900 shrink-0 mt-0.5" />
+                    <span>1-click WhatsApp alerts for absent students and circulars</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-teal-600 shrink-0 mt-0.5" />
-                    <span><strong>Daily Homework & Timetable</strong> Management</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-slate-900 shrink-0 mt-0.5" />
+                    <span>Daily homework and timetable planner</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-teal-600 shrink-0 mt-0.5" />
-                    <span><strong>Mobile PWA App</strong> for Teachers & Office Staff</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-slate-900 shrink-0 mt-0.5" />
+                    <span>Mobile PWA app for teachers and office staff</span>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-8 pt-4 border-t border-slate-100">
+              <div className="mt-6 pt-4 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedPlanType("standard");
                   }}
-                  className={`w-full rounded-2xl py-3 text-xs font-bold transition shadow-xs ${
+                  className={`w-full rounded-lg py-2.5 text-xs font-semibold transition-colors ${
                     selectedPlanType === "standard"
-                      ? "bg-teal-700 text-white shadow-teal-700/20"
-                      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      ? "bg-slate-900 text-white"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 >
-                  {selectedPlanType === "standard" ? "✓ Selected (₹5 / Child)" : "Choose Standard Plan"}
+                  {selectedPlanType === "standard" ? "Selected (₹5 / student)" : "Select Standard Plan"}
                 </button>
               </div>
             </div>
 
-            {/* 2. PRO ALL-IN-ONE PLAN CARD (HIGHLIGHTED) */}
+            {/* Pro Plan */}
             <div
               onClick={() => setSelectedPlanType("pro")}
-              className={`relative cursor-pointer rounded-3xl border-2 p-6 sm:p-8 transition-all backdrop-blur-md flex flex-col justify-between ${
+              className={`cursor-pointer rounded-2xl border p-6 transition-all bg-white flex flex-col justify-between ${
                 selectedPlanType === "pro"
-                  ? "border-purple-600 bg-purple-50/40 shadow-2xl shadow-purple-900/10 ring-4 ring-purple-600/10"
-                  : "border-slate-200 bg-white/90 hover:border-purple-300 shadow-sm"
+                  ? "border-indigo-600 shadow-md ring-1 ring-indigo-600"
+                  : "border-slate-200 hover:border-slate-300 shadow-xs"
               }`}
             >
-              {/* Highlight badge */}
-              <div className="absolute -top-3.5 right-6 rounded-full bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 px-3.5 py-1 text-[10px] font-black uppercase tracking-wider text-white shadow-md">
-                🔥 Recommended &bull; Best Value
-              </div>
-
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-purple-100 px-3 py-1 text-xs font-black uppercase tracking-wider text-purple-800">
-                    Pro Plan
+                  <span className="rounded border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-900">
+                    Pro plan
                   </span>
-                  <span className="text-xs font-bold text-purple-700">Complete Smart Campus</span>
+                  <span className="text-xs text-indigo-600 font-medium">Recommended</span>
                 </div>
 
-                <div className="mt-5 flex items-baseline gap-1.5">
-                  <span className="text-4xl sm:text-5xl font-black text-purple-950 font-mono">₹7</span>
-                  <span className="text-xs font-bold text-slate-500">/ student / month</span>
+                <div className="mt-4 flex items-baseline gap-1.5">
+                  <span className="text-3xl sm:text-4xl font-bold text-slate-900 font-mono tabular-nums">₹7</span>
+                  <span className="text-xs text-slate-500 font-medium">/ student / month</span>
                 </div>
-                <div className="mt-2 inline-flex items-center gap-1 rounded-md bg-purple-100/70 px-2 py-0.5 text-[10px] font-bold text-purple-900 border border-purple-200">
-                  <ShieldCheck size={12} className="text-purple-600" />
-                  <span>Max Cap: Max ₹2,199/mo (₹24,999/yr) Flat Ceiling</span>
+                <div className="mt-1.5 inline-flex items-center gap-1 rounded bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600 border border-slate-200 font-mono">
+                  <span>Cap ceiling: ₹2,199/mo (₹24,999/yr)</span>
                 </div>
-                <p className="mt-2 text-xs text-purple-900 font-semibold">
-                  Sirf ₹2 extra me pura Anti-Counterfeit & Gate Security Smart System!
+                <p className="mt-2 text-xs text-slate-600">
+                  Comprehensive smart campus suite including PVC ID cards, luxury marksheets, and gate kiosk.
                 </p>
 
-                {/* Pro Feature List */}
-                <div className="mt-6 space-y-3 pt-6 border-t border-purple-100 text-xs text-slate-800">
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-purple-600 shrink-0 mt-0.5" />
-                    <span><strong>Sabhi Standard Plan ke Features</strong> Included</span>
+                <div className="mt-5 space-y-2.5 pt-5 border-t border-slate-100 text-xs text-slate-700">
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                    <span><strong>All Standard plan features</strong> included</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-purple-600 shrink-0 mt-0.5" />
-                    <span>📷 <strong>Gate QR Scanner Kiosk:</strong> Live audio synthesis & fee due alerts</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                    <span>Gate QR Scanner Kiosk with fee alert status</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-purple-600 shrink-0 mt-0.5" />
-                    <span>🪪 <strong>PVC Student ID Card Generator:</strong> 8-per-page A4 + optical barcodes</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                    <span>PVC Student ID card generator (8-per-page A4 + barcode)</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-purple-600 shrink-0 mt-0.5" />
-                    <span>📜 <strong>Luxury Board Marksheets:</strong> Gold anti-counterfeit security border & QR verify</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                    <span>Luxury board marksheets with QR verification</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-purple-600 shrink-0 mt-0.5" />
-                    <span>🔄 <strong>Academic Session & Promotion Wizard:</strong> 1-click student reshuffle & fee carry-forward</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                    <span>Academic session reshuffle & fee carry-forward wizard</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-purple-600 shrink-0 mt-0.5" />
-                    <span>🎓 <strong>TC & Bonafide Certificate Generator:</strong> Official character & leaving certificates</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                    <span>TC & Bonafide certificate generator</span>
                   </div>
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={16} className="text-purple-600 shrink-0 mt-0.5" />
-                    <span>🛡️ <strong>Granular Staff Roles & Permissions:</strong> Teacher, Cashier & Clerk individual logins</span>
+                  <div className="flex items-start gap-2">
+                    <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                    <span>Granular staff roles for teachers, cashiers, and clerks</span>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-8 pt-4 border-t border-purple-100">
+              <div className="mt-6 pt-4 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedPlanType("pro");
                   }}
-                  className={`w-full rounded-2xl py-3 text-xs font-bold transition shadow-md ${
+                  className={`w-full rounded-lg py-2.5 text-xs font-semibold transition-colors ${
                     selectedPlanType === "pro"
-                      ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-purple-600/25"
-                      : "border border-purple-300 bg-white text-purple-700 hover:bg-purple-50"
+                      ? "bg-indigo-600 text-white"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 >
-                  {selectedPlanType === "pro" ? "✓ Selected (₹7 / Child - Pro)" : "Choose Pro Plan (Recommended)"}
+                  {selectedPlanType === "pro" ? "Selected (₹7 / student - Pro)" : "Select Pro Plan"}
                 </button>
               </div>
             </div>
           </div>
 
           {/* DYNAMIC CALCULATOR BOX */}
-          <div className="mt-10 rounded-3xl border border-purple-200 bg-white p-6 sm:p-10 shadow-xl shadow-purple-900/5">
-            {/* Plan Switcher Pills inside Calculator */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-b border-slate-100 pb-5">
+          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Select Billing Plan For Calculator:
-                </span>
-                <h3 className="text-base font-extrabold text-slate-900">
-                  {selectedPlanType === "pro" ? "Pro Plan (₹7 / Child)" : "Standard Plan (₹5 / Child)"}
+                <span className="text-xs text-slate-500 font-medium">Billing tier selected:</span>
+                <h3 className="text-sm font-bold text-slate-900 mt-0.5">
+                  {selectedPlanType === "pro" ? "Pro Plan (₹7 / student)" : "Standard Plan (₹5 / student)"}
                 </h3>
               </div>
-              <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-2xl">
+              <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
                 <button
                   type="button"
                   onClick={() => setSelectedPlanType("standard")}
-                  className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                     selectedPlanType === "standard"
-                      ? "bg-white text-teal-800 shadow-sm"
-                      : "text-slate-500 hover:text-slate-900"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  Standard (₹5/child)
+                  Standard (₹5)
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedPlanType("pro")}
-                  className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                     selectedPlanType === "pro"
-                      ? "bg-purple-600 text-white shadow-sm"
-                      : "text-slate-500 hover:text-slate-900"
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  Pro Plan (₹7/child) 🔥
+                  Pro (₹7)
                 </button>
               </div>
             </div>
 
-            {/* Slider Control */}
+            {/* Slider */}
             <div className="mt-6">
               <div className="flex justify-between items-center">
-                <label className="text-sm font-bold text-slate-800">
-                  Aapke School / Coaching Me Kitne Bachche Hain?
+                <label className="text-xs sm:text-sm font-semibold text-slate-800">
+                  Enrolled student count
                 </label>
-                <span className="rounded-xl bg-purple-600 px-4 py-1.5 text-base font-extrabold text-white shadow-sm font-mono">
+                <span className="rounded border border-slate-200 bg-slate-50 px-3 py-1 text-sm font-bold text-slate-900 font-mono tabular-nums">
                   {studentCount} Students
                 </span>
               </div>
@@ -900,196 +826,140 @@ export default function Home() {
                 step="10"
                 value={studentCount}
                 onChange={(e) => setStudentCount(Number(e.target.value))}
-                className="mt-5 w-full h-2.5 rounded-lg bg-slate-200 appearance-none cursor-pointer accent-purple-600"
+                className="mt-4 w-full h-2 rounded bg-slate-200 appearance-none cursor-pointer accent-indigo-600"
               />
 
-              <div className="mt-2.5 flex justify-between text-[11px] font-bold text-slate-400">
-                <span>50 (Small Batch)</span>
-                <span>250 (Medium School)</span>
-                <span>600 (High School)</span>
-                <span>1,200+ (Large Academy)</span>
+              <div className="mt-2 flex justify-between text-[11px] font-mono text-slate-400">
+                <span>50</span>
+                <span>250</span>
+                <span>600</span>
+                <span>1,200+</span>
               </div>
             </div>
 
-            {/* Calculated Result Cards */}
-            <div className="mt-8 grid gap-4 sm:grid-cols-3 pt-6 border-t border-slate-100">
-              <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-5 text-center shadow-xs">
-                <p className="text-xs font-bold uppercase tracking-wider text-purple-700">
-                  Monthly Total ({selectedPlanType === "pro" ? "Pro ₹7" : "Standard ₹5"})
+            {/* Output Cards */}
+            <div className="mt-6 grid gap-3 sm:grid-cols-3 pt-5 border-t border-slate-100">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
+                <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
+                  Monthly Total
                 </p>
-                <p className="mt-2 text-3xl sm:text-4xl font-black text-purple-950 font-mono">
+                <p className="mt-1 text-2xl sm:text-3xl font-bold text-slate-900 font-mono tabular-nums">
                   ₹{calculatedCost.toLocaleString("en-IN")}
-                  <span className="text-xs font-normal text-slate-500"> /month</span>
+                  <span className="text-xs font-normal text-slate-500"> /mo</span>
                 </p>
-                <div className="mt-2 text-[11px] font-semibold text-purple-700">
+                <div className="mt-1.5 text-[11px] text-slate-600 font-mono">
                   {isCapApplied ? (
-                    <div className="space-y-0.5">
-                      <p className="text-emerald-700 font-extrabold flex items-center justify-center gap-1">
-                        <ShieldCheck size={13} /> Max Cap Active (₹{(calculatedCost * 12).toLocaleString("en-IN")}/yr)
-                      </p>
-                      <p className="text-[10px] text-slate-400 line-through">
-                        Normal rate: ₹{uncappedCost.toLocaleString("en-IN")}/mo
-                      </p>
-                    </div>
+                    <span className="text-emerald-700 font-semibold">
+                      Max cap active (₹{(calculatedCost * 12).toLocaleString("en-IN")}/yr)
+                    </span>
                   ) : (
-                    <p>₹{(calculatedCost * 12).toLocaleString("en-IN")} / saal ({studentCount} × ₹{ratePerStudent})</p>
+                    <span>₹{(calculatedCost * 12).toLocaleString("en-IN")} / year</span>
                   )}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 text-center">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Purana / Market Software
+              <div className="rounded-xl border border-slate-200 bg-white p-4 text-center">
+                <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wide">
+                  Legacy ERP Average
                 </p>
-                <p className="mt-2 text-3xl font-bold text-slate-400 line-through font-mono">
+                <p className="mt-1 text-2xl sm:text-3xl font-semibold text-slate-400 line-through font-mono tabular-nums">
                   ₹{legacySoftwareCost.toLocaleString("en-IN")}
                   <span className="text-xs font-normal text-slate-400"> /mo</span>
                 </p>
-                <p className="mt-2 text-[11px] text-slate-400 font-medium">
-                  Heavy upfront contract + annual maintenance fee
+                <p className="mt-1.5 text-[11px] text-slate-400 font-medium">
+                  Upfront contracts + server fees
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-teal-200 bg-teal-50/80 p-5 text-center flex flex-col justify-center shadow-xs">
-                <span className="inline-flex mx-auto items-center gap-1 rounded-full bg-teal-100 px-2.5 py-0.5 text-[10px] font-extrabold text-teal-800">
-                  🎉 YOUR NET SAVINGS
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-center flex flex-col justify-center">
+                <span className="text-[11px] font-medium text-emerald-800 uppercase tracking-wide">
+                  Estimated Savings
                 </span>
-                <p className="mt-2 text-3xl font-black text-teal-700 font-mono">
-                  {estimatedSavings}% Sasta
+                <p className="mt-1 text-2xl sm:text-3xl font-bold text-emerald-800 font-mono tabular-nums">
+                  {estimatedSavings}% lower
                 </p>
-                <p className="mt-1 text-[11px] text-teal-800 font-medium">
+                <p className="mt-1.5 text-[11px] text-emerald-700 font-medium">
                   {isCapApplied
-                    ? `Max cap se ₹${monthlySavingsFromCap.toLocaleString("en-IN")}/mo ki extra bachat!`
-                    : `Sirf ₹${(ratePerStudent / 30).toFixed(2)} per child per day!`}
+                    ? `Max cap saves ₹${monthlySavingsFromCap.toLocaleString("en-IN")}/mo`
+                    : `Approx. ₹${(ratePerStudent / 30).toFixed(2)} per student / day`}
                 </p>
               </div>
             </div>
 
-            {/* MAX CAP NOTIFICATION BANNER */}
+            {/* Max Cap Indicator */}
             {isCapApplied && (
-              <div className="mt-4 rounded-2xl border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-emerald-950 animate-in fade-in">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white font-bold text-xs shadow-xs">
-                    ✓
+              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-emerald-900">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck size={16} className="text-emerald-700 shrink-0" />
+                  <span>
+                    <strong>Flat Ceiling Guarantee:</strong> Even with {studentCount} students, your monthly fee remains capped at ₹{calculatedCost.toLocaleString("en-IN")}.
                   </span>
-                  <div>
-                    <span className="font-extrabold text-emerald-900">Large School Max-Cap Protection Active: </span>
-                    <span className="text-slate-700">
-                      Aapke <strong>{studentCount} students</strong> hone ke bawajood aapka plan ₹{calculatedCost.toLocaleString("en-IN")}/month par capped hai. Kisi bhi bade school ka kharcha flat ceiling se upar kabhi nahi ja sakta!
-                    </span>
-                  </div>
                 </div>
-                <span className="rounded-lg bg-emerald-700 px-3 py-1 font-bold text-white text-[11px] shrink-0 shadow-xs">
-                  Max ₹{(calculatedCost * 12).toLocaleString("en-IN")}/Year Flat
+                <span className="font-mono font-semibold text-emerald-800 text-[11px] shrink-0">
+                  Flat ₹{(calculatedCost * 12).toLocaleString("en-IN")}/year
                 </span>
               </div>
             )}
 
-            {/* CTA inside calculator */}
-            <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-slate-100">
-              <div className="text-xs text-slate-500 text-center sm:text-left font-medium">
-                <span className="font-bold text-slate-800">Risk-Free 100% Free Trial:</span> Bina kisi advance payment ya card ke apne {studentCount} bachcho ke sath test karein.
+            {/* Calculator Footer CTA */}
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 pt-5 border-t border-slate-100">
+              <div className="text-xs text-slate-500 text-center sm:text-left">
+                Start risk-free with up to {studentCount} students without payment details.
               </div>
               <Link
                 href="/register"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-3.5 text-xs font-bold text-white shadow-lg shadow-purple-600/20 hover:from-purple-500 hover:to-indigo-500 transition hover:-translate-y-0.5"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 transition-colors"
               >
-                <span>{studentCount} Students Ke Liye Free Trial Chalu Karein</span>
-                <ArrowRight size={14} />
+                <span>Start trial for {studentCount} students</span>
+                <ArrowRight size={13} />
               </Link>
             </div>
           </div>
 
-          {/* 5.1 ZERO HIDDEN COST GUARANTEE SECTION */}
-          <div className="mt-14 rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50/60 via-white to-teal-50/50 p-6 sm:p-10 shadow-lg shadow-emerald-900/5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-100 pb-6">
-              <div className="flex items-start sm:items-center gap-3.5">
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white shadow-md shadow-emerald-600/30">
-                  <ShieldCheck size={26} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-emerald-100 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 border border-emerald-300">
-                      100% Transparent Billing
-                    </span>
-                    <span className="hidden sm:inline-block text-xs font-bold text-slate-500">&bull; Written Promise</span>
-                  </div>
-                  <h3 className="mt-1 text-xl sm:text-2xl font-black text-slate-900">
-                    Zero Hidden Cost Guarantee
-                  </h3>
-                </div>
-              </div>
-              <div className="rounded-2xl border border-emerald-200 bg-white/90 px-4 py-2 text-xs font-bold text-emerald-800 shadow-xs text-center sm:text-right">
-                <span>Jo likha hai, sirf wahi lagega. No surprise bills!</span>
-              </div>
+          {/* ZERO HIDDEN COST GUARANTEE */}
+          <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+            <div className="border-b border-slate-100 pb-4">
+              <span className="rounded border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                Transparent billing guarantee
+              </span>
+              <h3 className="mt-2 text-lg sm:text-xl font-bold text-slate-900">
+                No hidden operational costs
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm text-slate-600">
+                Unlike legacy software that adds setup and SMS charges, EduTechLab keeps pricing clear and predictable.
+              </p>
             </div>
 
-            <p className="mt-4 text-xs sm:text-sm text-slate-600 font-medium leading-relaxed">
-              Legacy ERP companies trial ke baad alag-alag charges jodti hain. EduTechLab me aapke institute ke liye koi chhipe hue kharche nahi hain:
-            </p>
-
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Item 1 */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition">
-                <div className="flex items-center justify-between">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
-                    <MessageCircle size={18} />
-                  </span>
-                  <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 border border-emerald-200">
-                    ₹0 CHARGE
-                  </span>
-                </div>
-                <h4 className="mt-3 text-sm font-black text-slate-900">Zero SMS Gateway Bills</h4>
-                <p className="mt-1.5 text-xs text-slate-600 leading-relaxed font-medium">
-                  Dusre vendors har SMS ka 25–30 paise charge karte hain. Humara system direct WhatsApp web link alerts deta hai — <strong>Unlimited WhatsApp Alerts 100% Free</strong>.
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+                <MessageCircle size={18} className="text-slate-800 mb-2" />
+                <h4 className="text-xs font-bold text-slate-900">Zero SMS gateway bills</h4>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  Direct WhatsApp web links allow unlimited attendance and fee alerts without SMS gateway fees.
                 </p>
               </div>
 
-              {/* Item 2 */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition">
-                <div className="flex items-center justify-between">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-purple-100 text-purple-700">
-                    <Zap size={18} />
-                  </span>
-                  <span className="rounded-md bg-purple-50 px-2 py-0.5 text-[10px] font-black text-purple-700 border border-purple-200">
-                    ₹0 SETUP
-                  </span>
-                </div>
-                <h4 className="mt-3 text-sm font-black text-slate-900">Zero Onboarding & Setup Fee</h4>
-                <p className="mt-1.5 text-xs text-slate-600 leading-relaxed font-medium">
-                  Purane software installation aur training ke naam par ₹20,000–₹50,000 upfront maangte hain. EduTechLab me <strong>₹0 Setup Fee</strong> hai aur 5 min me chalu hota hai.
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+                <Zap size={18} className="text-slate-800 mb-2" />
+                <h4 className="text-xs font-bold text-slate-900">Zero setup or onboarding fee</h4>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  No ₹20,000–₹50,000 upfront installation fee. Create an account and start managing students in minutes.
                 </p>
               </div>
 
-              {/* Item 3 */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition">
-                <div className="flex items-center justify-between">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-100 text-blue-700">
-                    <Download size={18} />
-                  </span>
-                  <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-black text-blue-700 border border-blue-200">
-                    NO LOCK-IN
-                  </span>
-                </div>
-                <h4 className="mt-3 text-sm font-black text-slate-900">100% Free Data Export</h4>
-                <p className="mt-1.5 text-xs text-slate-600 leading-relaxed font-medium">
-                  Aapka data 100% aapke control me hai. Kabhi bhi 1-Click me Students, Fees, aur Attendance ka poora Excel download karein. Zero vendor lock-in!
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+                <Download size={18} className="text-slate-800 mb-2" />
+                <h4 className="text-xs font-bold text-slate-900">Unrestricted data export</h4>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  Download students, fees, and attendance registers in Excel format anytime. No vendor lock-in.
                 </p>
               </div>
 
-              {/* Item 4 */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition">
-                <div className="flex items-center justify-between">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-100 text-amber-700">
-                    <Users size={18} />
-                  </span>
-                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700 border border-amber-200">
-                    UNLIMITED
-                  </span>
-                </div>
-                <h4 className="mt-3 text-sm font-black text-slate-900">Unlimited Teachers & Staff</h4>
-                <p className="mt-1.5 text-xs text-slate-600 leading-relaxed font-medium">
-                  Chahe aapke school me 5 teachers hon ya 50, sabhi ke liye separate staff login, attendance aur marks entry permissions <strong>bina kisi extra charge ke</strong> milti hai.
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+                <Users size={18} className="text-slate-800 mb-2" />
+                <h4 className="text-xs font-bold text-slate-900">Unlimited teacher logins</h4>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  Add 5 or 50 staff members with specific access permissions at no additional per-seat fee.
                 </p>
               </div>
             </div>
@@ -1097,229 +967,257 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 6. TAILORED FOR EVERY EDUCATION MODEL (BRIGHT CARDS) */}
-      <section id="institutes" className="px-5 py-24 sm:px-8 max-w-6xl mx-auto">
+      {/* 6. INSTITUTES SECTION */}
+      <section id="institutes" className="px-6 py-20 sm:px-8 max-w-4xl mx-auto">
         <div className="text-center">
-          <span className="text-xs font-bold uppercase tracking-widest text-purple-700 bg-purple-50 px-3 py-1 rounded-full">
-            Made For India
+          <span className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+            Institutional workflows
           </span>
-          <h2 className="mt-3 text-3xl font-extrabold text-slate-900 sm:text-5xl tracking-tight">
-            Aapka Institute Chahe Koi Bhi Ho, EduTechLab Fit Hai
+          <h2 className="mt-3 text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            Tailored for diverse Indian education models
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-slate-600 font-medium">
-            Schools, Coaching, Madrasas aur Colleges ke workflows ke according built-in features.
+          <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm text-slate-600">
+            Workflows designed to address specific needs across schools, coaching centers, madrasas, and colleges.
           </p>
         </div>
 
-        {/* Type Switcher Buttons */}
-        <div className="mt-10 flex flex-wrap justify-center gap-2.5">
+        {/* Type Switcher Tabs */}
+        <div className="mt-8 flex flex-wrap justify-center gap-2">
           {[
-            { id: "schools", label: "🏫 K-12 Schools", desc: "Private & Public Schools" },
-            { id: "coaching", label: "📚 Coaching & Tuitions", desc: "Batches & Test Series" },
-            { id: "madrasas", label: "🕌 Madrasas & Maktabs", desc: "Hifz & Community Ledger" },
-            { id: "colleges", label: "🎓 Colleges & Academies", desc: "Departments & Semesters" },
+            { id: "schools", label: "K-12 Schools" },
+            { id: "coaching", label: "Coaching & Batches" },
+            { id: "madrasas", label: "Madrasas & Maktabs" },
+            { id: "colleges", label: "Higher Academies" },
           ].map((type) => (
             <button
               key={type.id}
               onClick={() => setActiveType(type.id as any)}
-              className={`rounded-2xl border px-5 py-3 text-xs font-bold transition flex flex-col items-center sm:items-start ${
+              className={`rounded-lg border px-4 py-2 text-xs font-medium transition-colors ${
                 activeType === type.id
-                  ? "border-purple-600 bg-purple-600 text-white shadow-lg shadow-purple-600/25"
-                  : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:border-slate-300 shadow-sm"
+                  ? "border-slate-900 bg-slate-900 text-white"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
               }`}
             >
-              <span className="text-sm">{type.label}</span>
-              <span className={`text-[10px] font-medium ${activeType === type.id ? "text-purple-100" : "text-slate-400"}`}>
-                {type.desc}
-              </span>
+              {type.label}
             </button>
           ))}
         </div>
 
-        {/* Active Type Showcase Card */}
-        <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-xl shadow-slate-900/5">
+        {/* Type Details */}
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
           {activeType === "schools" && (
-            <div className="grid gap-8 lg:grid-cols-2 items-center animate-in fade-in">
+            <div className="grid gap-6 md:grid-cols-2 items-center">
               <div>
-                <span className="rounded-md bg-purple-100 px-2.5 py-1 text-xs font-bold text-purple-800">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                   For K-12 Schools
                 </span>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-3">
-                  Puri School Ki Daily Operations Ek Simple Screen Par
+                <h3 className="text-lg font-bold text-slate-900 mt-1">
+                  Daily school operations on a single dashboard
                 </h3>
-                <p className="text-sm text-slate-600 mt-3 leading-6 font-medium">
-                  Class wise admissions, bus transport tracking, CBSE/State board marksheet generation,
-                  daily SMS attendance, aur monthly fee collection reports.
+                <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+                  Class-wise admissions, bus transport tracking, board marksheet generation,
+                  daily WhatsApp attendance, and monthly fee collection reports.
                 </p>
-                <div className="mt-6 space-y-2.5 text-xs text-slate-700 font-semibold">
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-emerald-600" /> Digital Student ID Cards with Barcode</div>
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-emerald-600" /> Subject-wise Marks Entry & Grade Calculations</div>
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-emerald-600" /> Role-based Teacher & Staff permissions</div>
+                <div className="mt-4 space-y-2 text-xs text-slate-700 font-medium">
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Digital Student ID cards with optical barcodes</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Subject-wise marks entry and automatic grading</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Role-based teacher and office staff permissions</span>
+                  </div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-purple-100 bg-purple-50/50 p-6">
-                <h4 className="font-bold text-sm text-purple-900">School Principal Review:</h4>
-                <p className="mt-2 text-xs italic text-slate-600 leading-6">
-                  “Pehle hamare school me fees ki receipt kaatne me aur marksheet banane me teachers ka pura week chala jata tha. EduTechLab lene ke baad har teacher apne mobile se 2 minute me attendance le leta hai aur marksheet 1 click me ban jati hai.”
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                <div className="text-xs font-semibold text-slate-700">Administrator review</div>
+                <p className="mt-2 text-xs italic text-slate-600 leading-relaxed">
+                  "Teachers previously spent hours on register calculations and fee receipts. With EduTechLab, attendance is recorded on phones in two minutes and marksheets generate automatically."
                 </p>
-                <p className="mt-4 text-xs font-bold text-purple-950">— Al-Huda Academy, Patna</p>
+                <p className="mt-3 text-xs font-semibold text-slate-900">— Al-Huda Academy, Patna</p>
               </div>
             </div>
           )}
 
           {activeType === "coaching" && (
-            <div className="grid gap-8 lg:grid-cols-2 items-center animate-in fade-in">
+            <div className="grid gap-6 md:grid-cols-2 items-center">
               <div>
-                <span className="rounded-md bg-teal-100 px-2.5 py-1 text-xs font-bold text-teal-800">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                   For Coaching & Institutes
                 </span>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-3">
-                  Batch Wise Fees Aur Test Marks Ka Complete Control
+                <h3 className="text-lg font-bold text-slate-900 mt-1">
+                  Batch tracking, test marks, and fee control
                 </h3>
-                <p className="text-sm text-slate-600 mt-3 leading-6 font-medium">
-                  Morning/Evening batch management, weekly test results, WhatsApp marks alerts to parents,
-                  aur per-student monthly fee tracking bina kisi confusion ke.
+                <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+                  Morning/evening batch management, weekly test results, WhatsApp score updates,
+                  and student fee tracking with zero ledger confusion.
                 </p>
-                <div className="mt-6 space-y-2.5 text-xs text-slate-700 font-semibold">
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-teal-600" /> Instant UPI QR code for fee deposit</div>
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-teal-600" /> Student dues reminder list in 1-click</div>
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-teal-600" /> Test series scorecards with rank</div>
+                <div className="mt-4 space-y-2 text-xs text-slate-700 font-medium">
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Direct UPI QR codes for monthly fee collection</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>1-click fee defaulters list with pending balances</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Test scorecards with batch ranks</span>
+                  </div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-teal-100 bg-teal-50/50 p-6">
-                <h4 className="font-bold text-sm text-teal-900">Coaching Director Review:</h4>
-                <p className="mt-2 text-xs italic text-slate-600 leading-6">
-                  “Hume 120 bachchon ke liye mehenga software nahi chahiye tha. EduTechLab ne ₹5 aur ₹7/student ka itna sasta aur transparent plan diya ki ab har mahine sirf ₹600-800 me pura coaching manage ho jata hai.”
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                <div className="text-xs font-semibold text-slate-700">Director feedback</div>
+                <p className="mt-2 text-xs italic text-slate-600 leading-relaxed">
+                  "For our 120 students, enterprise software was overpriced. EduTechLab's per-student model keeps our total cost under ₹800/month while handling batches and tests cleanly."
                 </p>
-                <p className="mt-4 text-xs font-bold text-teal-950">— Target Science Coaching, Gaya</p>
+                <p className="mt-3 text-xs font-semibold text-slate-900">— Target Science Coaching, Gaya</p>
               </div>
             </div>
           )}
 
           {activeType === "madrasas" && (
-            <div className="grid gap-8 lg:grid-cols-2 items-center animate-in fade-in">
+            <div className="grid gap-6 md:grid-cols-2 items-center">
               <div>
-                <span className="rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                   For Madrasas & Maktabs
                 </span>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-3">
-                  Hifz Record, Talaba Attendance Aur Mahana Fees
+                <h3 className="text-lg font-bold text-slate-900 mt-1">
+                  Hifz logs, talaba attendance, and fee ledgers
                 </h3>
-                <p className="text-sm text-slate-600 mt-3 leading-6 font-medium">
-                  Madrasas ke liye vishesh taur par banaya gaya simple interface: Hifz para tracking,
-                  hostel/khana kharcha dues, donor contributions, aur talaba ki attendance.
+                <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+                  Specialized interface for madrasas: Hifz para progression, hostel/mess fee tracking,
+                  donor contribution records, and student attendance on mobile.
                 </p>
-                <div className="mt-6 space-y-2.5 text-xs text-slate-700 font-semibold">
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-emerald-600" /> Hifz / Nazra daily progress log</div>
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-emerald-600" /> Mahana fees aur rashan donation records</div>
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-emerald-600" /> Phone par chalta hai bina computer ke</div>
+                <div className="mt-4 space-y-2 text-xs text-slate-700 font-medium">
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Daily Hifz and Nazra completion records</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Monthly fees, hostel expenses, and contribution records</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Operates entirely on phones without desktop hardware</span>
+                  </div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-6">
-                <h4 className="font-bold text-sm text-emerald-900">Nazim-e-Ala Feedback:</h4>
-                <p className="mt-2 text-xs italic text-slate-600 leading-6">
-                  “Alhamdulillah hamare madrasa me computer nahi tha, par asatiza apne mobile par hi EduTechLab se haziri aur mahana khorak ka hisab rakh rahe hain. Bahut hi aasan aur mufeed hai.”
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                <div className="text-xs font-semibold text-slate-700">Management feedback</div>
+                <p className="mt-2 text-xs italic text-slate-600 leading-relaxed">
+                  "Teachers record talaba attendance and meal fees directly on mobile devices without needing a computer setup. Straightforward and practical."
                 </p>
-                <p className="mt-4 text-xs font-bold text-emerald-950">— Jamia Arabia Islamia</p>
+                <p className="mt-3 text-xs font-semibold text-slate-900">— Jamia Arabia Islamia</p>
               </div>
             </div>
           )}
 
           {activeType === "colleges" && (
-            <div className="grid gap-8 lg:grid-cols-2 items-center animate-in fade-in">
+            <div className="grid gap-6 md:grid-cols-2 items-center">
               <div>
-                <span className="rounded-md bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-800">
-                  For Higher Academies & Colleges
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                  For Higher Academies
                 </span>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-3">
-                  Multi-Department Staff Access & Semester Exams
+                <h3 className="text-lg font-bold text-slate-900 mt-1">
+                  Multi-department access and semester grading
                 </h3>
-                <p className="text-sm text-slate-600 mt-3 leading-6 font-medium">
-                  Stream-wise (Science, Commerce, Arts) enrollments, multi-semester grade evaluation,
-                  faculty permission management, aur high-speed data exports.
+                <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+                  Stream-wise enrollments (Science, Commerce, Arts), multi-semester evaluation,
+                  faculty permissions, and bulk Excel data operations.
                 </p>
-                <div className="mt-6 space-y-2.5 text-xs text-slate-700 font-semibold">
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-indigo-600" /> Departmental admin and teacher permissions</div>
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-indigo-600" /> High-volume CSV/Excel bulk import & exports</div>
-                  <div className="flex items-center gap-2"><CheckCircle2 size={16} className="text-indigo-600" /> Instant financial audit reports</div>
+                <div className="mt-4 space-y-2 text-xs text-slate-700 font-medium">
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Departmental administrator and faculty access</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>High-volume CSV data import and export</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check size={14} className="text-emerald-700 shrink-0" />
+                    <span>Consolidated financial audit reports</span>
+                  </div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-6">
-                <h4 className="font-bold text-sm text-indigo-900">Institute Founder:</h4>
-                <p className="mt-2 text-xs italic text-slate-600 leading-6">
-                  “Scaling from 300 to 1,200 students was seamless. The per-student pricing means we don't have to negotiate expensive enterprise software contracts every academic year.”
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                <div className="text-xs font-semibold text-slate-700">Founder review</div>
+                <p className="mt-2 text-xs italic text-slate-600 leading-relaxed">
+                  "Scaling from 300 to 1,200 students was straightforward. The per-student pricing avoids negotiating expensive enterprise contracts annually."
                 </p>
-                <p className="mt-4 text-xs font-bold text-indigo-950">— Apex Global Academy</p>
+                <p className="mt-3 text-xs font-semibold text-slate-900">— Apex Global Academy</p>
               </div>
             </div>
           )}
         </div>
       </section>
 
-      {/* 7. COMPARISON TABLE: OLD WAY VS EDUTECHLAB */}
-      <section className="px-5 py-24 sm:px-8 border-t border-slate-200 bg-slate-50">
-        <div className="mx-auto max-w-5xl">
+      {/* 7. COMPARISON TABLE */}
+      <section className="px-6 py-20 sm:px-8 border-t border-slate-200 bg-slate-50/60">
+        <div className="mx-auto max-w-4xl">
           <div className="text-center">
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-              Purana Tareeqa vs. EduTechLab
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+              Traditional ERP vs. EduTechLab
             </h2>
-            <p className="text-sm text-slate-600 mt-2 font-medium">
-              Kyun 90% naye institutes traditional software chhodkar EduTechLab par shift ho rahe hain.
+            <p className="text-xs sm:text-sm text-slate-600 mt-1.5 font-medium">
+              Why modern institutions are moving away from legacy desktop software.
             </p>
           </div>
 
-          <div className="mt-12 grid gap-6 md:grid-cols-2">
-            {/* Old Way */}
-            <div className="rounded-3xl border border-rose-200 bg-white p-6 sm:p-8 shadow-sm">
-              <div className="flex items-center gap-2 text-rose-700 font-extrabold text-base">
-                <span className="text-xl">❌</span>
-                <span>Purana / Market Software</span>
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            {/* Legacy Approach */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+              <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+                Legacy Software & Paper Registers
               </div>
-              <ul className="mt-6 space-y-3.5 text-xs text-slate-600 leading-5 font-medium">
-                <li className="flex items-start gap-2.5">
-                  <span className="text-rose-600 font-bold text-sm">✕</span>
-                  <span><strong>₹20,000 - ₹50,000/saal</strong> ka heavy upfront contract chahe bachche kam ho.</span>
+              <ul className="mt-4 space-y-3 text-xs text-slate-600 leading-relaxed">
+                <li className="flex items-start gap-2">
+                  <span className="text-slate-400 font-mono font-bold">✕</span>
+                  <span><strong>₹20,000–₹50,000/year</strong> upfront contracts regardless of actual student count.</span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-rose-600 font-bold text-sm">✕</span>
-                  <span>Kewal computer par chalta hai, teachers mobile se use nahi kar sakte.</span>
+                <li className="flex items-start gap-2">
+                  <span className="text-slate-400 font-mono font-bold">✕</span>
+                  <span>Restricted to single office computers; teachers cannot use mobile devices.</span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-rose-600 font-bold text-sm">✕</span>
-                  <span>Fees ki entry karke duplicate receipt dhoondhna aur WhatsApp bhejna mushkil hota hai.</span>
+                <li className="flex items-start gap-2">
+                  <span className="text-slate-400 font-mono font-bold">✕</span>
+                  <span>Manual duplicate receipt entry with no automated WhatsApp confirmation.</span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-rose-600 font-bold text-sm">✕</span>
-                  <span>Complex training chahiye hoti hai jo aam staff samajh nahi pata.</span>
+                <li className="flex items-start gap-2">
+                  <span className="text-slate-400 font-mono font-bold">✕</span>
+                  <span>Complex installation and mandatory multi-day staff training.</span>
                 </li>
               </ul>
             </div>
 
-            {/* EduTechLab Way */}
-            <div className="rounded-3xl border-2 border-purple-600 bg-white p-6 sm:p-8 relative overflow-hidden shadow-xl shadow-purple-600/10">
-              <div className="absolute top-0 right-0 bg-gradient-to-l from-purple-600 to-indigo-600 px-4 py-1 rounded-bl-2xl text-[10px] font-extrabold text-white uppercase tracking-wider">
-                RECOMMENDED
+            {/* EduTechLab Approach */}
+            <div className="rounded-2xl border border-slate-900 bg-white p-6 shadow-sm">
+              <div className="text-xs font-bold text-indigo-600 uppercase tracking-wide">
+                The EduTechLab System
               </div>
-              <div className="flex items-center gap-2 text-purple-900 font-extrabold text-base">
-                <span className="text-xl">✅</span>
-                <span>The EduTechLab Way</span>
-              </div>
-              <ul className="mt-6 space-y-3.5 text-xs text-slate-700 leading-5 font-semibold">
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Starting Sirf ₹5/child/mahina</strong> — Standard (₹5) aur Pro (₹7) plans me complete freedom.</span>
+              <ul className="mt-4 space-y-3 text-xs text-slate-700 leading-relaxed">
+                <li className="flex items-start gap-2">
+                  <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                  <span><strong>From ₹5/student/month</strong> with flat maximum price protection.</span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Mobile App Built-in</strong> — Teachers apne mobile phone se 1 minute me haziri lein.</span>
+                <li className="flex items-start gap-2">
+                  <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                  <span><strong>Built-in mobile PWA:</strong> Teachers mark attendance from smartphones in under a minute.</span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Instant UPI QR & Receipts</strong> — Parents ko turant WhatsApp par branded receipt mil jati hai.</span>
+                <li className="flex items-start gap-2">
+                  <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                  <span><strong>Direct UPI fee collection:</strong> Instant digital PDF receipts sent to parents.</span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Itna Simple Ki Koi Bhi Chala Le</strong> — Zero training needed, clean Indian UI.</span>
+                <li className="flex items-start gap-2">
+                  <Check size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                  <span><strong>Immediate deployment:</strong> Zero installation required, works in modern browsers.</span>
                 </li>
               </ul>
             </div>
@@ -1327,64 +1225,64 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 8. CLIENT FAQ ACCORDION SECTION */}
-      <section id="faq" className="px-5 py-24 sm:px-8 max-w-4xl mx-auto">
+      {/* 8. FAQ SECTION */}
+      <section id="faq" className="px-6 py-20 sm:px-8 max-w-3xl mx-auto">
         <div className="text-center">
-          <span className="text-xs font-bold uppercase tracking-widest text-purple-700 bg-purple-50 px-3 py-1 rounded-full">
-            Got Questions?
+          <span className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+            Frequently asked questions
           </span>
-          <h2 className="mt-3 text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Aksar Pooche Jaane Wale Sawal (FAQ)
+          <h2 className="mt-3 text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            Frequently asked questions
           </h2>
         </div>
 
-        <div className="mt-10 space-y-3">
+        <div className="mt-8 space-y-2.5">
           {[
             {
-              q: "Kya hum ise mobile me app jaisa chala sakte hain?",
-              a: "Haan, bilkul! EduTechLab PWA (Progressive Web App) technology par bana hai. Jab aap phone me link kholenge to neeche 'Install App' ka option aayega. Ek click me yeh aapke mobile ki home screen par app ban jayegi with logo aur bina browser ke full-screen chalegi.",
+              q: "Can this be run directly on mobile devices like an app?",
+              a: "Yes. EduTechLab is built on Progressive Web App (PWA) architecture. Opening the web link on a mobile browser presents an 'Install App' prompt that places an icon directly on the home screen, opening full-screen with persistent login.",
             },
             {
-              q: "Standard (₹5) aur Pro (₹7) plan me kya farq hai?",
-              a: "Standard Plan (₹5/child/mo) me Student directory, Attendance register with auto-save, Fees collection with thermal/A4 receipts, homework, timetable aur WhatsApp notices aate hain. Pro Plan (₹7/child/mo) me in sabke alawa Smart Gate QR Scanner Kiosk, PVC ID Card generator, Luxury Board Marksheets, Class promotion wizard, aur TC certificate generator shamil hain.",
+              q: "What is the difference between Standard (₹5) and Pro (₹7) plans?",
+              a: "The Standard plan (₹5/student/month) covers core school operations: student directory, attendance auto-save, fee collection with thermal/A4 receipts, homework, and WhatsApp notices. The Pro plan (₹7/student/month) adds gate QR scanner kiosks, PVC ID card generation, luxury board marksheets, session promotion wizards, and TC certificate generation.",
             },
             {
-              q: "Subscription me student badhane ya ghatane ka kya hisab hai?",
-              a: "Aapko koi saal bhar ka binding contract nahi hai. Aap jitne active students onboard karte hain sirf utne bachcho ka hisab rehta hai (₹5 ya ₹7 per student). Naye session me bachche badhne par aap direct capacity upgrade kar sakte hain.",
+              q: "How does billing adjust when student enrollment changes?",
+              a: "Billing adapts to your active enrolled student count. There are no annual lock-in commitments. As student capacity increases or decreases in new sessions, you adjust the capacity directly from the dashboard.",
             },
             {
-              q: "Free trial ke liye kya hume credit card ya pehle payment karni hogi?",
-              a: "Nahi, bilkul nahi! Free trial 100% free hai bina kisi card ya payment details ke. Aap bina kisi risk ke pura software apne institute ke sath test karein, pasand aaye tabhi aage continue karein.",
+              q: "Is a credit card required for the free trial?",
+              a: "No. The 15-day trial is completely free with no payment or card details required. All platform features can be evaluated with your institution's records before deciding to subscribe.",
             },
             {
-              q: "Fees payment kaise hoti hai? Kya school ka apna QR code lagega?",
-              a: "Haan! School Admin apna khud ka UPI QR code aur UPI ID dalte hain. Parents scan karke direct aapke bank account me fee transfer karte hain, aur system instant digital receipt generate karta hai.",
+              q: "How are fee collections handled? Does payment go to the school account?",
+              a: "Yes. The institution administrator configures their own UPI ID and QR code. Parents scan and pay directly into the school's bank account without intermediary escrow.",
             },
             {
-              q: "Kya teachers ko alag login milta hai?",
-              a: "Haan, Admin har teacher ke liye Staff ID (jaise STAFF-XXXX) generate karta hai. Teacher sirf unhi features ko dekh sakta hai jo admin allow kare (jaise sirf attendance ya marksheet entry).",
+              q: "Can individual staff members receive separate login credentials?",
+              a: "Yes. Administrators generate unique Staff IDs with granular permissions. A teacher can be restricted to attendance and marks entry without accessing overall school finances.",
             },
           ].map((faq, idx) => {
             const isOpen = openFaq === idx;
             return (
               <div
                 key={idx}
-                className="rounded-2xl border border-slate-200 bg-white overflow-hidden transition shadow-sm"
+                className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs"
               >
                 <button
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="w-full flex items-center justify-between p-5 text-left text-sm font-bold text-slate-900 hover:bg-slate-50 transition"
+                  className="w-full flex items-center justify-between p-4 text-left text-xs sm:text-sm font-semibold text-slate-900 hover:bg-slate-50 transition-colors"
                 >
                   <span>{faq.q}</span>
                   <ChevronDown
-                    size={16}
-                    className={`text-purple-600 transition-transform duration-200 ${
+                    size={15}
+                    className={`text-slate-400 transition-transform duration-200 shrink-0 ml-3 ${
                       isOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-5 pb-5 text-xs leading-6 text-slate-600 border-t border-slate-100 pt-3 animate-in fade-in font-medium">
+                  <div className="px-4 pb-4 text-xs leading-relaxed text-slate-600 border-t border-slate-100 pt-3">
                     {faq.a}
                   </div>
                 )}
@@ -1394,103 +1292,105 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 9. HIGH CONVERTING FINAL CTA BANNER (BRIGHT GRADIENT) */}
-      <section className="px-5 py-20 sm:px-8">
-        <div className="mx-auto max-w-5xl rounded-[36px] bg-gradient-to-r from-purple-700 via-[#6657e8] to-indigo-700 p-8 sm:p-14 text-center relative overflow-hidden shadow-2xl shadow-purple-600/25 border border-purple-400">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1 text-xs font-bold text-white backdrop-blur-md">
-            <Sparkles size={13} className="text-yellow-300" /> Shuru Karein Sirf 2 Minute Me
+      {/* 9. FINAL CTA SECTION */}
+      <section className="px-6 py-16 sm:px-8 border-t border-slate-200 bg-slate-900 text-white">
+        <div className="mx-auto max-w-3xl text-center">
+          <span className="inline-block rounded border border-slate-700 bg-slate-800 px-3 py-1 text-xs text-slate-300 font-mono">
+            Setup in 2 minutes
           </span>
 
-          <h2 className="mt-5 text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight">
-            Apne Institute Ko De Nayi Udaan. <br />
-            Aaj Hi Free Trial Shuru Karein!
+          <h2 className="mt-4 text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+            Streamline your institution's daily operations
           </h2>
 
-          <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-purple-100 font-medium">
-            Koi credit card nahi, koi setup fee nahi. Bina payment ke sabhi features full speed me chala kar dekhein.
+          <p className="mx-auto mt-3 max-w-lg text-xs sm:text-sm leading-relaxed text-slate-300">
+            Start a 15-day trial with full feature access. No credit card required, zero setup charges.
           </p>
 
-          <div className="mt-8 flex flex-wrap justify-center gap-4">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
               href="/register"
-              className="inline-flex items-center gap-2 rounded-2xl bg-white px-8 py-4 text-sm font-black text-purple-900 shadow-xl hover:bg-slate-50 transition hover:-translate-y-0.5"
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-indigo-500 transition-colors"
             >
-              <span>Create Your Institute Free</span>
-              <ArrowRight size={16} />
+              <span>Create institution account</span>
+              <ArrowRight size={14} />
             </Link>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 rounded-2xl border border-white/40 bg-white/10 px-6 py-4 text-sm font-bold text-white hover:bg-white/20 transition backdrop-blur-md"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-200 hover:bg-slate-700 transition-colors"
             >
-              <span>Already Have Account? Sign In</span>
+              <span>Sign in to existing account</span>
             </Link>
           </div>
         </div>
       </section>
 
-      {/* 10. CLEAN LIGHT FOOTER (DYNAMICALLY UPDATED BY SUPER ADMIN) */}
-      <footer className="border-t border-slate-200 bg-white px-5 py-10 sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-col md:flex-row items-center justify-between gap-6 text-xs text-slate-500 font-medium">
+      {/* 10. REFINED FOOTER */}
+      <footer className="border-t border-slate-200 bg-white px-6 py-10 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col md:flex-row items-center justify-between gap-6 text-xs text-slate-500">
           <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
             <div className="flex items-center gap-2">
-              <div className="h-7 w-7 overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs flex items-center justify-center">
+              <div className="h-6 w-6 overflow-hidden rounded-md border border-slate-200 bg-slate-50 p-0.5 flex items-center justify-center">
                 <img
                   src="/icons/icon-192.png"
                   alt="EduTechLab Logo"
-                  className="h-full w-full object-contain rounded-md"
+                  className="h-full w-full object-contain rounded"
                 />
               </div>
-              <span className="font-extrabold text-slate-900">{platformSettings.brand_name}</span>
+              <span className="font-semibold text-slate-900">{platformSettings.brand_name}</span>
             </div>
             <span>© 2026. All rights reserved.</span>
             {platformSettings.company_address && (
-              <span className="text-slate-400 hidden sm:inline">&bull; 📍 {platformSettings.company_address}</span>
+              <span className="text-slate-400 hidden sm:inline">• {platformSettings.company_address}</span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-slate-600 font-semibold">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-slate-600 font-medium">
             {platformSettings.contact_phone && (
-              <a href={`tel:${platformSettings.contact_phone.replace(/\s+/g, "")}`} className="hover:text-purple-600 transition">
-                📞 {platformSettings.contact_phone}
+              <a
+                href={`tel:${platformSettings.contact_phone.replace(/\s+/g, "")}`}
+                className="hover:text-slate-900 transition-colors"
+              >
+                {platformSettings.contact_phone}
               </a>
             )}
             {platformSettings.contact_email && (
-              <a href={`mailto:${platformSettings.contact_email}`} className="hover:text-purple-600 transition">
-                ✉️ {platformSettings.contact_email}
+              <a
+                href={`mailto:${platformSettings.contact_email}`}
+                className="hover:text-slate-900 transition-colors"
+              >
+                {platformSettings.contact_email}
               </a>
             )}
-            <Link href="/parent-portal" className="hover:text-purple-600 transition">
+            <Link href="/parent-portal" className="hover:text-slate-900 transition-colors">
               Parent Portal
             </Link>
-            <Link href="/agent-portal" className="hover:text-purple-600 transition">
-              Partner / Agent Portal
+            <Link href="/agent-portal" className="hover:text-slate-900 transition-colors">
+              Partner Portal
             </Link>
-            <Link href="/login" className="hover:text-purple-600 transition">
-              Staff / Admin Login
+            <Link href="/login" className="hover:text-slate-900 transition-colors">
+              Staff Login
             </Link>
-            <Link href="/register" className="hover:text-purple-600 transition">
-              Register Institute
+            <Link href="/register" className="hover:text-slate-900 transition-colors">
+              Register
             </Link>
           </div>
         </div>
       </footer>
 
-      {/* Floating Quick WhatsApp Consultation Button (LIVE FROM SUPER ADMIN) */}
+      {/* Floating WhatsApp Consultation Button */}
       <a
         href={`https://wa.me/${platformSettings.whatsapp_number.replace(/\D/g, "")}?text=${encodeURIComponent(
-          `Hello ${platformSettings.brand_name}, mujhe apne institute ke liye software demo chahiye.`
+          `Hello ${platformSettings.brand_name}, I would like to request a demo for our institution.`
         )}`}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WhatsApp"
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-full bg-emerald-500 px-4 py-3 text-xs font-extrabold text-white shadow-2xl shadow-emerald-500/40 hover:bg-emerald-600 hover:scale-105 transition active:scale-95 group"
+        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 shadow-md hover:bg-slate-50 transition-colors"
       >
-        <span className="relative flex h-3 w-3">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
-        </span>
-        <MessageCircle size={18} className="text-white fill-white" />
-        <span className="hidden sm:inline font-bold">Ask Demo On WhatsApp</span>
+        <span className="h-2 w-2 rounded-full bg-emerald-600" />
+        <MessageCircle size={15} className="text-emerald-700" />
+        <span className="hidden sm:inline">WhatsApp Demo</span>
       </a>
     </main>
   );
