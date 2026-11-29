@@ -52,7 +52,8 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/parent-portal") ||
     pathname.startsWith("/agent-portal") ||
     pathname.startsWith("/platform-gateway") ||
-    pathname.startsWith("/super-admin");
+    pathname.startsWith("/super-admin") ||
+    pathname.startsWith("/checkout-demo");
 
   // Public entry points must always remain reachable.
   if (!user && !isPublic) {
