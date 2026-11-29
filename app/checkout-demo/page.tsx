@@ -154,6 +154,51 @@ export default function CheckoutDemoPage() {
           )}
         </div>
 
+        {/* Test Cards & UPI Cheat Sheet */}
+        <div className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-indigo-950">
+            <span className="h-2 w-2 rounded-full bg-indigo-600" />
+            <span>Razorpay Indian Test Details (Use these in the popup):</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <span className="font-bold text-slate-800 block">💳 Domestic Visa Test Card:</span>
+              <p className="font-mono text-indigo-700 font-bold mt-1 text-[13px] select-all">
+                4100 2800 0000 1007
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Expiry: 12/28 • CVV: 123 • OTP: 1234</p>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <span className="font-bold text-slate-800 block">💳 Domestic RuPay Test Card:</span>
+              <p className="font-mono text-indigo-700 font-bold mt-1 text-[13px] select-all">
+                6527 6589 0000 1005
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Expiry: 12/28 • CVV: 123 • OTP: 1234</p>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <span className="font-bold text-slate-800 block">📱 Test UPI ID:</span>
+              <p className="font-mono text-emerald-700 font-bold mt-1 text-[13px] select-all">
+                success@razorpay
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Direct 1-click test approval</p>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <span className="font-bold text-slate-800 block">🏦 NetBanking Test:</span>
+              <p className="text-slate-700 font-medium mt-1 text-xs">
+                Select <strong>SBI / HDFC</strong> in modal
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Click "Success" on simulation screen</p>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500 italic">
+            Note: `4000 0000 0000 1000` is an international card which Indian Razorpay accounts reject by default. Always use the Indian domestic numbers above.
+          </p>
+        </div>
+
         {/* Architecture Note */}
         <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 space-y-1.5">
           <div className="font-semibold text-slate-800 flex items-center gap-1.5">
