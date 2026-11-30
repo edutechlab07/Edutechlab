@@ -598,7 +598,11 @@ export default function SubscriptionPage() {
     ? Math.min(100, Math.round((subData.current_student_count / subData.student_limit) * 100))
     : 0;
 
-  const upiId = (subData?.pricing.upi_id || "edutechlab@upi").trim();
+  const upiId = (
+    process.env.NEXT_PUBLIC_UPI_ID ||
+    subData?.pricing.upi_id ||
+    "edutechlab@upi"
+  ).trim();
   const payeeName = (subData?.pricing.upi_name || "EduTechLab Platform").trim();
   const planNote =
     paymentCategory === "joining_fee"

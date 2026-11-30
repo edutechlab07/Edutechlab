@@ -31,7 +31,7 @@ interface DynamicUpiQrPaymentProps {
 
 export default function DynamicUpiQrPayment({
   amountInRupees,
-  upiId = "edutechlab@upi",
+  upiId = process.env.NEXT_PUBLIC_UPI_ID || "edutechlab@upi",
   payeeName = "EduTechLab Platform",
   orderId,
   note,
