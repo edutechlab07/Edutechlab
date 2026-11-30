@@ -112,35 +112,6 @@ export default function RazorpayCheckoutButton({
           name: prefill.name || "",
           email: prefill.email || "",
           contact: prefill.contact || "",
-          method: "upi",
-        },
-        config: {
-          display: {
-            blocks: {
-              upi: {
-                name: "Pay using UPI / Dynamic QR",
-                instruments: [
-                  {
-                    method: "upi",
-                    flows: ["qr", "intent", "collect"],
-                    apps: ["google_pay", "phonepe", "paytm", "bhim", "cred"],
-                  },
-                ],
-              },
-              other: {
-                name: "Cards & NetBanking",
-                instruments: [
-                  { method: "card" },
-                  { method: "netbanking" },
-                  { method: "wallet" },
-                ],
-              },
-            },
-            sequence: ["block.upi", "block.other"],
-            preferences: {
-              show_default_blocks: true,
-            },
-          },
         },
         notes: notes || {},
         theme: {

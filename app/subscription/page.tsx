@@ -167,7 +167,7 @@ export default function SubscriptionPage() {
   const [razorpayLoading, setRazorpayLoading] = useState(false);
   const [razorpayVerifying, setRazorpayVerifying] = useState(false);
   const [razorpayError, setRazorpayError] = useState("");
-  const [showManualUtrForm, setShowManualUtrForm] = useState(false);
+  const [paymentTab, setPaymentTab] = useState<"upi_qr" | "razorpay">("upi_qr");
 
   // Script Loader for Razorpay Checkout
   const loadRazorpayScript = (): Promise<boolean> => {
@@ -246,35 +246,6 @@ export default function SubscriptionPage() {
         prefill: {
           name: orderData.organization?.name || "",
           contact: subData?.pricing?.contact_phone || "",
-          method: "upi",
-        },
-        config: {
-          display: {
-            blocks: {
-              upi: {
-                name: "Pay using UPI / Dynamic QR Code",
-                instruments: [
-                  {
-                    method: "upi",
-                    flows: ["qr", "intent", "collect"],
-                    apps: ["google_pay", "phonepe", "paytm", "bhim", "cred"],
-                  },
-                ],
-              },
-              other: {
-                name: "Cards & NetBanking",
-                instruments: [
-                  { method: "card" },
-                  { method: "netbanking" },
-                  { method: "wallet" },
-                ],
-              },
-            },
-            sequence: ["block.upi", "block.other"],
-            preferences: {
-              show_default_blocks: true,
-            },
-          },
         },
         theme: {
           color: "#7c3aed",
@@ -1414,111 +1385,7 @@ export default function SubscriptionPage() {
             </div>
           </div>
 
-          {/* 1. RAZORPAY 1-CLICK INSTANT ONLINE ACTIVATION CARD */}
-          {effectivePrice > 0 && (
-            <div className="mt-5 rounded-2xl border-2 border-purple-400 bg-gradient-to-br from-purple-50 via-white to-indigo-50/60 p-5 sm:p-6 shadow-md relative overflow-hidden">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                  <Zap size={11} className="fill-emerald-600" /> Instant Auto-Activation
-                </span>
-                <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-bold text-purple-800">
-                  Zero Admin Delay
-                </span>
-              </div>
-
-              <h3 className="text-base font-extrabold text-slate-900">
-                Online Payment via Razorpay
-              </h3>
-              <p className="mt-1 text-xs text-slate-600 leading-relaxed font-medium">
-                Google Pay, PhonePe, Paytm, UPI, Cards, ya NetBanking se pay karein. Payment hote hi aapka school account <strong>bina kisi admin approval ke turant active &amp; renew ho jayega</strong>!
-              </p>
-
-              {razorpayError && (
-                <div className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-700 font-semibold animate-in fade-in">
-                  <AlertTriangle size={15} className="shrink-0" />
-                  <span>{razorpayError}</span>
-                </div>
-              )}
-
-              <button
-                type="button"
-                disabled={razorpayLoading || razorpayVerifying}
-                onClick={handlePaySubscriptionRazorpay}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-indigo-600 to-purple-800 py-3.5 text-sm font-black text-white shadow-lg shadow-purple-600/25 transition hover:from-purple-600 hover:to-indigo-500 disabled:opacity-50 active:scale-[0.98] cursor-pointer"
-              >
-                {razorpayLoading ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    <span>Opening Razorpay Gateway...</span>
-                  </>
-                ) : razorpayVerifying ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin text-emerald-300" />
-                    <span>Verifying &amp; Activating Subscription...</span>
-                  </>
-                ) : (
-                  <>
-                    <CreditCard size={17} />
-                    <span>Pay ₹{effectivePrice} &amp; Activate Instantly</span>
-                    <ArrowRight size={16} />
-                  </>
-                )}
-              </button>
-
-              <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-slate-500 font-medium">
-                <ShieldCheck size={14} className="text-emerald-600" />
-                <span>256-Bit Encrypted • Verified via Razorpay Webhook</span>
-              </div>
-
-              {/* Direct 1-Tap UPI Apps */}
-              <div className="mt-3.5 pt-3 border-t border-purple-100">
-                <span className="block text-center text-[11px] font-bold text-slate-600 mb-2">
-                  Or Open Directly in Your Phone UPI App:
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  <a
-                    href={`gpay://upi/pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${effectivePrice}&cu=INR&tn=${encodeURIComponent(planNote)}`}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-800 hover:border-slate-300 shadow-2xs"
-                  >
-                    <span className="text-emerald-600 font-extrabold">G</span>Pay
-                  </a>
-                  <a
-                    href={`phonepe://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${effectivePrice}&cu=INR&tn=${encodeURIComponent(planNote)}`}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-800 hover:border-slate-300 shadow-2xs"
-                  >
-                    <span className="text-purple-600 font-extrabold">Pe</span>PhonePe
-                  </a>
-                  <a
-                    href={`paytmmp://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${effectivePrice}&cu=INR&tn=${encodeURIComponent(planNote)}`}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-800 hover:border-slate-300 shadow-2xs"
-                  >
-                    <span className="text-sky-600 font-extrabold">Pay</span>Paytm
-                  </a>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Divider to optional Manual Offline Transfer */}
-          {effectivePrice > 0 && (
-            <div className="my-5 flex items-center gap-3">
-              <div className="h-px flex-1 bg-slate-200" />
-              <button
-                type="button"
-                onClick={() => setShowManualUtrForm(!showManualUtrForm)}
-                className="text-[11px] font-bold text-slate-500 hover:text-purple-700 flex items-center gap-1 cursor-pointer transition"
-              >
-                <span>
-                  {showManualUtrForm
-                    ? "Hide Manual Bank Transfer ▲"
-                    : "Or Pay via Manual Bank Transfer / Offline QR ▼"}
-                </span>
-              </button>
-              <div className="h-px flex-1 bg-slate-200" />
-            </div>
-          )}
-
-          {/* QR Code Card or Zero-Pay Referral Credit Card */}
+          {/* ZERO DUE (WALLET COVERED) */}
           {effectivePrice === 0 ? (
             <div className="mt-5 rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 p-6 text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 mb-3 shadow-xs">
@@ -1530,159 +1397,284 @@ export default function SubscriptionPage() {
               <p className="mt-1 text-xs text-emerald-800 leading-relaxed">
                 Your available school wallet balance (₹{walletBalance}) fully covers this subscription amount (₹{appliedWalletDeduction}). No external UPI payment required!
               </p>
-              <div className="mt-4 rounded-xl bg-white border border-emerald-200 p-3 text-xs text-slate-700 font-medium">
-                Click <strong className="text-emerald-700">"Confirm &amp; Renew via Wallet"</strong> below to submit your renewal immediately.
-              </div>
+              <form onSubmit={handleSubmitPayment} className="mt-4">
+                <button
+                  type="submit"
+                  disabled={uploading}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-xs font-bold text-white shadow-md hover:bg-emerald-800 transition"
+                >
+                  {uploading ? "Activating..." : "Confirm & Renew via Wallet (₹0 Due)"}
+                  {!uploading && <Check size={16} />}
+                </button>
+              </form>
             </div>
-          ) : showManualUtrForm ? (
-            <div className="mt-2 flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-5 animate-in fade-in">
-              {/* Mode Switcher if custom static QR was uploaded */}
-              {subData?.pricing.upi_qr_url && (
-                <div className="mb-4 flex items-center justify-center gap-1 rounded-xl bg-slate-200/80 p-1 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setQrMode("dynamic")}
-                    className={`rounded-lg px-3 py-1.5 transition ${
-                      qrMode === "dynamic"
-                        ? "bg-white text-purple-700 shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    ⚡ Dynamic QR (Auto ₹{effectivePrice})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setQrMode("uploaded")}
-                    className={`rounded-lg px-3 py-1.5 transition ${
-                      qrMode === "uploaded"
-                        ? "bg-white text-purple-700 shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    🖼️ Static PhonePe QR
-                  </button>
-                </div>
-              )}
-
-              <div className="relative overflow-hidden rounded-2xl border-2 border-purple-200/60 bg-white p-3 shadow-md">
-                <img
-                  src={displayedQrUrl}
-                  alt="UPI Payment QR Code"
-                  className="h-48 w-48 object-contain"
-                />
-                {qrMode === "dynamic" && (
-                  <div className="mt-2 text-center">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 ring-1 ring-emerald-200">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Exact Amount ₹{effectivePrice} Pre-Filled
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <p className="mt-3 text-xs font-semibold text-slate-800 text-center">
-                Scan with PhonePe, Google Pay, Paytm, or any UPI App
-              </p>
-              <p className="text-[11px] text-slate-500 text-center">
-                Auto Locked Amount: <strong className="text-purple-700 font-bold">₹{effectivePrice}</strong> •{" "}
-                {paymentCategory === "joining_fee"
-                  ? "One-Time Joining Fee"
-                  : paymentCategory === "combined"
-                  ? `Joining + ${selectedPlan.toUpperCase()} (${targetStudents} Students)`
-                  : `Plan: ${selectedPlan.toUpperCase()} (${targetStudents} Students)`}
-              </p>
-
-              {/* Mobile 1-Tap UPI Intent Button */}
-              <a
-                href={upiIntentUrl}
-                className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-purple-600/20 hover:bg-purple-700 active:scale-[0.98] transition"
-              >
-                <CreditCard size={15} />
-                Open UPI App to Pay ₹{effectivePrice}
-              </a>
-              <p className="mt-1 text-center text-[10px] text-slate-400">
-                (Phone me tap karne par direct UPI app me ₹{effectivePrice} pre-filled open hoga)
-              </p>
-
-              {/* UPI ID with 1-click copy */}
-              <div className="mt-3 flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
-                <span className="font-mono text-slate-700 truncate">
-                  {upiId}
-                </span>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {/* Payment Method Selector Tabs */}
+              <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1.5 border border-slate-200">
                 <button
                   type="button"
-                  onClick={handleCopyUpi}
-                  className="ml-2 inline-flex items-center gap-1 font-semibold text-purple-600 hover:text-purple-700"
+                  onClick={() => setPaymentTab("upi_qr")}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-black transition ${
+                    paymentTab === "upi_qr"
+                      ? "bg-purple-600 text-white shadow-md shadow-purple-600/25"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
                 >
-                  {copiedUpi ? <Check size={14} /> : <Copy size={14} />}
-                  {copiedUpi ? "Copied" : "Copy UPI"}
+                  <QrCode size={15} />
+                  <span>⚡ Scan UPI QR Code</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentTab("razorpay")}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-black transition ${
+                    paymentTab === "razorpay"
+                      ? "bg-purple-600 text-white shadow-md shadow-purple-600/25"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <CreditCard size={15} />
+                  <span>💳 Card &amp; NetBanking</span>
                 </button>
               </div>
-            </div>
-          ) : null}
 
-          {/* Payment Proof Form (Active when effectivePrice === 0 OR when user opens manual UTR form) */}
-          {(effectivePrice === 0 || showManualUtrForm) && (
-            <form onSubmit={handleSubmitPayment} className="mt-6 space-y-4 animate-in fade-in">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                  UTR / Transaction Reference No. {effectivePrice > 0 && <span className="text-red-500">*</span>}
-                </label>
-                <input
-                  type="text"
-                  required={effectivePrice > 0}
-                  placeholder={
-                    effectivePrice === 0
-                      ? "Auto-generated: WALLET-REDEEM (Leave blank)"
-                      : "12-digit UPI UTR No. (e.g. 423456789012)"
-                  }
-                  value={utrNumber}
-                  onChange={(e) => setUtrNumber(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                />
-              </div>
+              {/* TAB 1: DYNAMIC UPI QR & DIRECT UPI APPS */}
+              {paymentTab === "upi_qr" && (
+                <div className="space-y-4 animate-in fade-in duration-200">
+                  <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-purple-200/80 bg-gradient-to-b from-purple-50/50 to-white p-5 shadow-sm">
+                    {/* Mode Switcher if custom static QR was uploaded */}
+                    {subData?.pricing.upi_qr_url && (
+                      <div className="mb-3 flex items-center justify-center gap-1 rounded-xl bg-slate-200/80 p-1 text-[11px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setQrMode("dynamic")}
+                          className={`rounded-lg px-3 py-1.5 transition ${
+                            qrMode === "dynamic"
+                              ? "bg-white text-purple-700 shadow-xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          ⚡ Dynamic QR (Auto ₹{effectivePrice})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQrMode("uploaded")}
+                          className={`rounded-lg px-3 py-1.5 transition ${
+                            qrMode === "uploaded"
+                              ? "bg-white text-purple-700 shadow-xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          🖼️ Static PhonePe QR
+                        </button>
+                      </div>
+                    )}
 
-              {effectivePrice > 0 && (
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                    Payment Screenshot
-                  </label>
-                  <div className="mt-1.5 flex items-center gap-3">
-                    <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-xs font-medium text-slate-600 hover:bg-slate-100">
-                      <Upload size={14} />
-                      <span>{proofFile ? proofFile.name : "Upload Payment Slip / Screenshot"}</span>
-                      <input
-                        type="file"
-                        accept="image/*,.pdf"
-                        className="hidden"
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                          if (e.target.files && e.target.files[0]) {
-                            setProofFile(e.target.files[0]);
-                          }
-                        }}
+                    {/* QR Code Container */}
+                    <div className="relative overflow-hidden rounded-2xl border-2 border-purple-300 bg-white p-3 shadow-md">
+                      <img
+                        src={displayedQrUrl}
+                        alt="UPI Payment QR Code"
+                        className="h-52 w-52 object-contain"
                       />
-                    </label>
+                      {qrMode === "dynamic" && (
+                        <div className="mt-2 text-center">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 ring-1 ring-emerald-200">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            Exact Amount ₹{effectivePrice} Pre-Filled
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="mt-3 text-xs font-bold text-slate-800 text-center">
+                      Scan with PhonePe, Google Pay, Paytm, or any UPI App
+                    </p>
+                    <p className="text-[11px] text-slate-500 text-center">
+                      Auto Locked Amount: <strong className="text-purple-700 font-bold">₹{effectivePrice}</strong> •{" "}
+                      {paymentCategory === "joining_fee"
+                        ? "One-Time Joining Fee"
+                        : paymentCategory === "combined"
+                        ? `Joining + ${selectedPlan.toUpperCase()} (${targetStudents} Students)`
+                        : `Plan: ${selectedPlan.toUpperCase()} (${targetStudents} Students)`}
+                    </p>
+
+                    {/* Mobile 1-Tap UPI Apps */}
+                    <div className="mt-3.5 w-full pt-3 border-t border-purple-100">
+                      <span className="block text-center text-[11px] font-bold text-slate-600 mb-2">
+                        Or Open Directly in Your Phone UPI App:
+                      </span>
+                      <div className="grid grid-cols-3 gap-2">
+                        <a
+                          href={`gpay://upi/pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${effectivePrice}&cu=INR&tn=${encodeURIComponent(planNote)}`}
+                          className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-800 hover:border-slate-300 shadow-2xs hover:bg-slate-50 transition"
+                        >
+                          <span className="text-emerald-600 font-extrabold">G</span>Pay
+                        </a>
+                        <a
+                          href={`phonepe://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${effectivePrice}&cu=INR&tn=${encodeURIComponent(planNote)}`}
+                          className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-800 hover:border-slate-300 shadow-2xs hover:bg-slate-50 transition"
+                        >
+                          <span className="text-purple-600 font-extrabold">Pe</span>PhonePe
+                        </a>
+                        <a
+                          href={`paytmmp://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${effectivePrice}&cu=INR&tn=${encodeURIComponent(planNote)}`}
+                          className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-800 hover:border-slate-300 shadow-2xs hover:bg-slate-50 transition"
+                        >
+                          <span className="text-sky-600 font-extrabold">Pay</span>Paytm
+                        </a>
+                      </div>
+
+                      <a
+                        href={upiIntentUrl}
+                        className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-purple-700 active:scale-[0.98] transition"
+                      >
+                        <CreditCard size={14} />
+                        Open Default UPI App (₹{effectivePrice})
+                      </a>
+                    </div>
+
+                    {/* UPI ID with 1-click copy */}
+                    <div className="mt-3 flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+                      <span className="font-mono text-slate-700 truncate text-[11px]">
+                        {upiId}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyUpi}
+                        className="ml-2 inline-flex items-center gap-1 font-semibold text-purple-600 hover:text-purple-700 text-xs shrink-0 cursor-pointer"
+                      >
+                        {copiedUpi ? <Check size={14} /> : <Copy size={14} />}
+                        {copiedUpi ? "Copied" : "Copy UPI"}
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Payment Proof / UTR Submission Form */}
+                  <form onSubmit={handleSubmitPayment} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      <ShieldCheck size={16} className="text-emerald-600" />
+                      <span>Confirm Payment &amp; Activate</span>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                        12-Digit UPI UTR / Transaction No. <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. 423456789012 (found on UPI receipt)"
+                        value={utrNumber}
+                        onChange={(e) => setUtrNumber(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-mono outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 shadow-2xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                        Payment Screenshot / Slip (Optional)
+                      </label>
+                      <div className="mt-1 flex items-center gap-3">
+                        <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition">
+                          <Upload size={14} />
+                          <span className="truncate">{proofFile ? proofFile.name : "Upload Payment Slip / Screenshot"}</span>
+                          <input
+                            type="file"
+                            accept="image/*,.pdf"
+                            className="hidden"
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                              if (e.target.files && e.target.files[0]) {
+                                setProofFile(e.target.files[0]);
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={uploading}
+                      className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-purple-700 py-3 text-xs font-bold text-white shadow-md hover:bg-purple-800 disabled:opacity-50 transition cursor-pointer"
+                    >
+                      {uploading ? (
+                        <>
+                          <Loader2 size={15} className="animate-spin" />
+                          <span>Submitting Verification...</span>
+                        </>
+                      ) : (
+                        <>
+                          <FileCheck size={15} />
+                          <span>Confirm &amp; Submit Payment (₹{effectivePrice})</span>
+                        </>
+                      )}
+                    </button>
+                    <p className="text-center text-[10px] text-slate-500">
+                      Payment verify hote hi school subscription turant approve &amp; activate ho jata hai.
+                    </p>
+                  </form>
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={uploading}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#171625] py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-slate-800 disabled:opacity-50"
-              >
-                {uploading
-                  ? "Submitting..."
-                  : effectivePrice === 0
-                  ? `Confirm & Renew via Wallet (₹0 Due)`
-                  : `Submit Payment Proof (₹${effectivePrice})`}
-                {!uploading && <FileCheck size={16} />}
-              </button>
+              {/* TAB 2: RAZORPAY GATEWAY (CARDS & NETBANKING) */}
+              {paymentTab === "razorpay" && (
+                <div className="rounded-2xl border-2 border-purple-400 bg-gradient-to-br from-purple-50 via-white to-indigo-50/60 p-5 shadow-md relative overflow-hidden animate-in fade-in duration-200">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                      <Zap size={11} className="fill-emerald-600" /> Instant Auto-Activation
+                    </span>
+                    <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-bold text-purple-800">
+                      Zero Delay
+                    </span>
+                  </div>
 
-              <p className="mt-2 text-center text-[10px] text-slate-400">
-                Manual bank transfer verification requires manual super-admin approval (1-2 hours). For instant auto-activation, use the Razorpay button above!
-              </p>
-            </form>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Online Payment via Razorpay
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600 leading-relaxed font-medium">
+                    Debit Cards, Credit Cards, Corporate Cards, ya NetBanking se pay karein. Payment hote hi aapka school account <strong>bina kisi admin approval ke turant active &amp; renew ho jayega</strong>!
+                  </p>
+
+                  {razorpayError && (
+                    <div className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-700 font-semibold animate-in fade-in">
+                      <AlertTriangle size={15} className="shrink-0" />
+                      <span>{razorpayError}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={razorpayLoading || razorpayVerifying}
+                    onClick={handlePaySubscriptionRazorpay}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-indigo-600 to-purple-800 py-3.5 text-sm font-black text-white shadow-lg shadow-purple-600/25 transition hover:from-purple-600 hover:to-indigo-500 disabled:opacity-50 active:scale-[0.98] cursor-pointer"
+                  >
+                    {razorpayLoading ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        <span>Opening Razorpay Gateway...</span>
+                      </>
+                    ) : razorpayVerifying ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin text-emerald-300" />
+                        <span>Verifying &amp; Activating Subscription...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CreditCard size={17} />
+                        <span>Pay ₹{effectivePrice} via Razorpay Modal</span>
+                        <ArrowRight size={16} />
+                      </>
+                    )}
+                  </button>
+
+                  <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-slate-500 font-medium">
+                    <ShieldCheck size={14} className="text-emerald-600" />
+                    <span>256-Bit Encrypted • Verified via Razorpay Webhook</span>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </section>
