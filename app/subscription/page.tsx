@@ -246,6 +246,35 @@ export default function SubscriptionPage() {
         prefill: {
           name: orderData.organization?.name || "",
           contact: subData?.pricing?.contact_phone || "",
+          method: "upi",
+        },
+        config: {
+          display: {
+            blocks: {
+              upi: {
+                name: "Pay using UPI / Dynamic QR Code",
+                instruments: [
+                  {
+                    method: "upi",
+                    flows: ["qr", "intent", "collect"],
+                    apps: ["google_pay", "phonepe", "paytm", "bhim", "cred"],
+                  },
+                ],
+              },
+              other: {
+                name: "Cards & NetBanking",
+                instruments: [
+                  { method: "card" },
+                  { method: "netbanking" },
+                  { method: "wallet" },
+                ],
+              },
+            },
+            sequence: ["block.upi", "block.other"],
+            preferences: {
+              show_default_blocks: true,
+            },
+          },
         },
         theme: {
           color: "#7c3aed",
@@ -1439,6 +1468,33 @@ export default function SubscriptionPage() {
               <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-slate-500 font-medium">
                 <ShieldCheck size={14} className="text-emerald-600" />
                 <span>256-Bit Encrypted • Verified via Razorpay Webhook</span>
+              </div>
+
+              {/* Direct 1-Tap UPI Apps */}
+              <div className="mt-3.5 pt-3 border-t border-purple-100">
+                <span className="block text-center text-[11px] font-bold text-slate-600 mb-2">
+                  Or Open Directly in Your Phone UPI App:
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  <a
+                    href={`gpay://upi/pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${effectivePrice}&cu=INR&tn=${encodeURIComponent(planNote)}`}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-800 hover:border-slate-300 shadow-2xs"
+                  >
+                    <span className="text-emerald-600 font-extrabold">G</span>Pay
+                  </a>
+                  <a
+                    href={`phonepe://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${effectivePrice}&cu=INR&tn=${encodeURIComponent(planNote)}`}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-800 hover:border-slate-300 shadow-2xs"
+                  >
+                    <span className="text-purple-600 font-extrabold">Pe</span>PhonePe
+                  </a>
+                  <a
+                    href={`paytmmp://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${effectivePrice}&cu=INR&tn=${encodeURIComponent(planNote)}`}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-800 hover:border-slate-300 shadow-2xs"
+                  >
+                    <span className="text-sky-600 font-extrabold">Pay</span>Paytm
+                  </a>
+                </div>
               </div>
             </div>
           )}
