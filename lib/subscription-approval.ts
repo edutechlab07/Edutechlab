@@ -80,10 +80,14 @@ export async function autoApproveSubscriptionPayment({
       utr_number: formattedUtr,
       screenshot_url: null,
       status: "approved",
+      payment_method: "razorpay",
       payment_category: paymentCategory,
       joining_fee_portion: cleanJoin,
       notes: notes || `Auto-approved via Razorpay online payment (${paymentId})`,
-      approved_at: today,
+      reviewed_at: today,
+      coupon_code: couponCode || null,
+      discount_amount: discountAmount || 0,
+      wallet_discount: walletDeduction || 0,
     })
     .select("id")
     .single();
