@@ -12,6 +12,7 @@ import { useUserAccess } from "@/lib/auth/permissions";
 import AccessDenied from "@/components/auth/AccessDenied";
 import { createWhatsAppUrl } from "@/lib/whatsapp";
 import { compressAvatarPhoto, compressDocumentScan } from "@/lib/imageCompression";
+import { isDirectUrl, resolveStorageUrlMap } from "@/lib/storage";
 
 type Student = {
   id: string;
@@ -61,6 +62,7 @@ export default function Students() {
 
   const [featureActive, setFeatureActive] = useState(true);
   const [rows, setRows] = useState<Student[]>([]);
+  const [photoSignedMap, setPhotoSignedMap] = useState<Record<string, string>>({});
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [sections, setSections] = useState<SectionItem[]>([]);
   const [orgName, setOrgName] = useState("Your Institution");
@@ -265,8 +267,19 @@ export default function Students() {
       s.from("organizations").select("name").eq("id", org).single(),
     ]);
 
-    if (stRes.error) setError(stRes.error.message);
-    else setRows(stRes.data || []);
+    if (stRes.error) {
+      setError(stRes.error.message);
+    } else {
+      const studentRows = stRes.data || [];
+      setRows(studentRows);
+      const photoPaths = studentRows.map((st) => st.photo_url).filter(Boolean) as string[];
+      if (photoPaths.length > 0) {
+        const urlMap = await resolveStorageUrlMap(s, photoPaths);
+        setPhotoSignedMap(urlMap);
+      } else {
+        setPhotoSignedMap({});
+      }
+    }
     setClasses(clRes.data || []);
     setSections(secRes.data || []);
     if (orgRes.data?.name) setOrgName(orgRes.data.name);
@@ -281,6 +294,14 @@ export default function Students() {
 
   const classMap = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, c.name])), [classes]);
   const sectionMap = useMemo(() => Object.fromEntries(sections.map((s) => [s.id, s.name])), [sections]);
+
+  const getStudentPhotoSrc = (rawPath: string | null | undefined): string => {
+    if (!rawPath) return "";
+    const trimmed = rawPath.trim();
+    if (!trimmed) return "";
+    const clean = trimmed.replace(/^\/+/, "");
+    return photoSignedMap[trimmed] || photoSignedMap[clean] || (isDirectUrl(trimmed) ? trimmed : "");
+  };
 
   const filtered = useMemo(
     () =>
@@ -618,7 +639,22 @@ export default function Students() {
                     )}
                   </td>
                   <td className="px-5 py-4">
-                    {r.first_name} {r.last_name || ""}
+                    <div className="flex items-center gap-3">
+                      <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-purple-50 to-indigo-100 text-xs font-bold text-purple-700">
+                        {getStudentPhotoSrc(r.photo_url) ? (
+                          <img
+                            src={getStudentPhotoSrc(r.photo_url)}
+                            alt={`${r.first_name} ${r.last_name || ""}`}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          r.first_name[0]?.toUpperCase() || "S"
+                        )}
+                      </div>
+                      <span className="font-medium text-slate-900">
+                        {r.first_name} {r.last_name || ""}
+                      </span>
+                    </div>
                   </td>
                   <td className="px-5 py-4 text-slate-600">
                     {classMap[r.class_id || ""] || "—"}
@@ -925,27 +961,38 @@ export default function Students() {
                 ["photo", "Student photo"],
                 ["aadhaar", "Aadhaar document"],
                 ["birth", "Birth certificate"],
-              ].map(([k, l]) => (
-                <label
-                  key={k}
-                  className="cursor-pointer rounded-xl border border-dashed p-4 text-sm transition hover:bg-slate-50"
-                >
-                  <Upload size={18} className="mb-2 text-slate-500" />
-                  <span className="font-medium text-slate-800">{l}</span>
-                  <p className="mt-1 truncate text-xs text-slate-500">
-                    {files[k as keyof typeof files]?.name || "Choose file"}
-                  </p>
-                  <input
-                    type="file"
-                    accept={k === "photo" ? "image/*" : ".pdf,image/*"}
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0] || null;
-                      setFiles({ ...files, [k]: f });
-                    }}
-                  />
-                </label>
-              ))}
+              ].map(([k, l]) => {
+                const existingPhoto = k === "photo" ? getStudentPhotoSrc(form.photo_url) : "";
+                return (
+                  <label
+                    key={k}
+                    className="cursor-pointer rounded-xl border border-dashed p-4 text-sm transition hover:bg-slate-50"
+                  >
+                    {existingPhoto && !files.photo ? (
+                      <img
+                        src={existingPhoto}
+                        alt="Student"
+                        className="mb-2 h-12 w-12 rounded-lg border object-cover"
+                      />
+                    ) : (
+                      <Upload size={18} className="mb-2 text-slate-500" />
+                    )}
+                    <span className="font-medium text-slate-800">{l}</span>
+                    <p className="mt-1 truncate text-xs text-slate-500">
+                      {files[k as keyof typeof files]?.name || (existingPhoto ? "Uploaded (click to replace)" : "Choose file")}
+                    </p>
+                    <input
+                      type="file"
+                      accept={k === "photo" ? "image/*" : ".pdf,image/*"}
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0] || null;
+                        setFiles({ ...files, [k]: f });
+                      }}
+                    />
+                  </label>
+                );
+              })}
             </div>
 
             <button

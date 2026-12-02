@@ -48,6 +48,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useUserAccess } from "@/lib/auth/permissions";
 import AccessDenied from "@/components/auth/AccessDenied";
 import InstitutePausedModal from "@/components/InstitutePausedModal";
+import { resolveStorageUrlMap } from "@/lib/storage";
 import jsQR from "jsqr";
 import {
   createWhatsAppUrl,
@@ -297,7 +298,14 @@ export default function AttendancePage() {
         console.warn("Attendance load error:", attRes.error.message);
       }
 
-      const fetchedStudents = stRes.data || [];
+      const rawStudents = stRes.data || [];
+      const photoPaths = rawStudents.map((st: any) => st.photo_url).filter(Boolean) as string[];
+      const urlMap = photoPaths.length > 0 ? await resolveStorageUrlMap(s, photoPaths) : {};
+      const fetchedStudents = rawStudents.map((st: any) => {
+        if (!st.photo_url) return st;
+        const clean = st.photo_url.trim().replace(/^\/+/, "");
+        return { ...st, photo_url: urlMap[st.photo_url] || urlMap[clean] || st.photo_url };
+      });
       setStudents(fetchedStudents);
       setClasses(clRes.data || []);
       if (orgRes.data?.name) setOrgName(orgRes.data.name);
