@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, LogOut, Upload, KeyRound, Palette, BookOpen, ShieldAlert, ArrowUpRight, CreditCard } from "lucide-react";
+import { ArrowLeft, LogOut, Upload, KeyRound, Palette, BookOpen, ShieldAlert, ArrowUpRight, CreditCard, QrCode, CheckCircle2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useUserAccess } from "@/lib/auth/permissions";
 import AccessDenied from "@/components/auth/AccessDenied";
@@ -20,6 +20,8 @@ export default function Settings() {
   const [adminName, setAdminName] = useState("");
   const [logo, setLogo] = useState<File | null>(null);
   const [logoPreviewUrl, setLogoPreviewUrl] = useState("");
+  const [feeQrFile, setFeeQrFile] = useState<File | null>(null);
+  const [feeQrPreviewUrl, setFeeQrPreviewUrl] = useState("");
   const [form, setForm] = useState({
     name: "",
     type: "school",
@@ -39,6 +41,11 @@ export default function Settings() {
     authorized_signatory: "",
     attendance_cutoff_time: "09:30",
     auto_mark_absent: true,
+    fee_upi_id: "",
+    fee_upi_name: "",
+    fee_qr_url: "",
+    fee_bank_details: "",
+    fee_payment_instructions: "",
   });
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
@@ -95,10 +102,19 @@ export default function Settings() {
         authorized_signatory: st?.authorized_signatory || "",
         attendance_cutoff_time: (st as any)?.attendance_cutoff_time || "09:30",
         auto_mark_absent: (st as any)?.auto_mark_absent !== false,
+        fee_upi_id: (st as any)?.fee_upi_id || "",
+        fee_upi_name: (st as any)?.fee_upi_name || o?.name || "",
+        fee_qr_url: (st as any)?.fee_qr_url || "",
+        fee_bank_details: (st as any)?.fee_bank_details || "",
+        fee_payment_instructions: (st as any)?.fee_payment_instructions || "",
       });
       if (st?.logo_url) {
         const resolved = await resolveStorageUrl(s, st.logo_url);
         setLogoPreviewUrl(resolved);
+      }
+      if ((st as any)?.fee_qr_url) {
+        const resolvedQr = await resolveStorageUrl(s, (st as any).fee_qr_url);
+        setFeeQrPreviewUrl(resolvedQr);
       }
     })();
   }, []);
@@ -128,6 +144,20 @@ export default function Settings() {
         logoUrl = u.data.path;
       }
 
+      let feeQrUrl = form.fee_qr_url;
+      if (feeQrFile) {
+        const compressedQr = await compressAvatarPhoto(feeQrFile);
+        const qrExt = compressedQr.name.split(".").pop()?.toLowerCase() || "webp";
+        const qrUp = await s.storage
+          .from("institution-assets")
+          .upload(`${org}/settings/fee-qr.${qrExt}`, compressedQr, {
+            upsert: true,
+            contentType: compressedQr.type,
+          });
+        if (qrUp.error) throw qrUp.error;
+        feeQrUrl = qrUp.data.path;
+      }
+
       const a = await s.from("organizations").update({ name: form.name.trim() }).eq("id", org);
       
       const settingsPayload: Record<string, any> = {
@@ -149,12 +179,17 @@ export default function Settings() {
         authorized_signatory: form.authorized_signatory || null,
         attendance_cutoff_time: form.attendance_cutoff_time || "09:30",
         auto_mark_absent: form.auto_mark_absent,
+        fee_upi_id: form.fee_upi_id.trim() || null,
+        fee_upi_name: form.fee_upi_name.trim() || null,
+        fee_qr_url: feeQrUrl || null,
+        fee_bank_details: form.fee_bank_details.trim() || null,
+        fee_payment_instructions: form.fee_payment_instructions.trim() || null,
       };
 
       let b = await s.from("organization_settings").upsert(settingsPayload, { onConflict: "organization_id" });
       
-      // If schema cache hasn't loaded cutoff column yet, retry without it so other settings save
-      if (b.error && (b.error.message?.includes("attendance_cutoff_time") || b.error.message?.includes("schema cache"))) {
+      // If schema cache hasn't loaded newer columns yet, retry gracefully
+      if (b.error && b.error.message?.includes("schema cache")) {
         delete settingsPayload.attendance_cutoff_time;
         delete settingsPayload.auto_mark_absent;
         b = await s.from("organization_settings").upsert(settingsPayload, { onConflict: "organization_id" });
@@ -168,12 +203,17 @@ export default function Settings() {
         : { error: null };
 
       if (a.error || b.error || c.error) throw a.error || b.error || c.error;
-      setForm({ ...form, logo_url: logoUrl });
+      setForm({ ...form, logo_url: logoUrl, fee_qr_url: feeQrUrl });
       if (logoUrl) {
         const resolved = await resolveStorageUrl(s, logoUrl);
         setLogoPreviewUrl(resolved);
       }
+      if (feeQrUrl) {
+        const resolvedQr = await resolveStorageUrl(s, feeQrUrl);
+        setFeeQrPreviewUrl(resolvedQr);
+      }
       setLogo(null);
+      setFeeQrFile(null);
       setSaved("Settings saved successfully.");
     } catch (e: any) {
       setError(e.message || "Could not save settings");
@@ -485,6 +525,135 @@ export default function Settings() {
                 </p>
               </div>
             </label>
+          </div>
+        </div>
+      </section>
+
+      {/* DIRECT SCHOOL FEE UPI, QR & BANK DETAILS (0% GATEWAY FEE) */}
+      <section className="mt-5 rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-white via-emerald-50/20 to-teal-50/30 p-5 sm:p-6 shadow-sm">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-emerald-800 border border-emerald-200">
+                Direct to School Account
+              </span>
+              <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-bold text-purple-800">
+                0% Gateway Charge
+              </span>
+              {form.fee_upi_id && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                  <CheckCircle2 size={11} /> Active on Parent Portal &amp; WhatsApp Links
+                </span>
+              )}
+            </div>
+            <h2 className="mt-2 text-lg font-bold text-slate-900">
+              School Fee Collection UPI, QR &amp; Bank Details
+            </h2>
+            <p className="mt-1 text-xs text-slate-600 max-w-2xl">
+              Yahan apne school ka <strong>UPI ID (PhonePe / GPay / Paytm / Bank UPI)</strong> aur optional Static QR daalein. Parents seedhe aapke account me pay karenge aur UTR submit karne par aap 1-click me approve karke receipt kaat sakenge.
+            </p>
+          </div>
+          <div className="hidden sm:grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white shadow-md shadow-emerald-600/20">
+            <QrCode size={24} />
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <label className="text-sm font-medium">
+            School Fee UPI ID (VPA)
+            <input
+              disabled={!canManage}
+              value={form.fee_upi_id}
+              onChange={(e) => setForm({ ...form, fee_upi_id: e.target.value })}
+              placeholder="e.g. demoschool@okicici or 9876543210@ybl"
+              className="mt-1 w-full rounded-xl border bg-white px-3 py-2.5 font-mono text-sm outline-none focus:border-emerald-600 disabled:bg-slate-50"
+            />
+            <span className="mt-1 block text-[11px] text-slate-500">
+              Is UPI ID par system automatic exact due amount wala Dynamic QR generate karega.
+            </span>
+          </label>
+
+          <label className="text-sm font-medium">
+            Payee / School Account Name
+            <input
+              disabled={!canManage}
+              value={form.fee_upi_name}
+              onChange={(e) => setForm({ ...form, fee_upi_name: e.target.value })}
+              placeholder="e.g. Demo Public School"
+              className="mt-1 w-full rounded-xl border bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-600 disabled:bg-slate-50"
+            />
+          </label>
+
+          <label className="text-sm font-medium sm:col-span-2">
+            Bank Account &amp; IFSC Details (Optional for NEFT / IMPS)
+            <textarea
+              disabled={!canManage}
+              rows={2}
+              value={form.fee_bank_details}
+              onChange={(e) => setForm({ ...form, fee_bank_details: e.target.value })}
+              placeholder="A/C Name: Demo Public School | A/C No: 123456789012 | IFSC: SBIN0001234 | Branch: Barsoi"
+              className="mt-1 w-full rounded-xl border bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-600 disabled:bg-slate-50"
+            />
+          </label>
+
+          <label className="text-sm font-medium sm:col-span-2">
+            Instructions for Parents (Shown on Fee Payment Screen)
+            <input
+              disabled={!canManage}
+              value={form.fee_payment_instructions}
+              onChange={(e) => setForm({ ...form, fee_payment_instructions: e.target.value })}
+              placeholder="e.g. QR scan karke pay karne ke baad 12-digit UTR number zaroor submit karein."
+              className="mt-1 w-full rounded-xl border bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-600 disabled:bg-slate-50"
+            />
+          </label>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-emerald-100 bg-white p-4">
+          {feeQrPreviewUrl ? (
+            <div className="h-20 w-20 shrink-0 rounded-xl border bg-white p-1.5">
+              <img src={feeQrPreviewUrl} alt="School Fee QR" className="h-full w-full object-contain" />
+            </div>
+          ) : (
+            <div className="grid h-20 w-20 shrink-0 place-items-center rounded-xl border bg-slate-50 text-center text-[10px] font-semibold text-slate-400 p-1">
+              Optional Static QR
+            </div>
+          )}
+          <div className="flex-1 min-w-[200px]">
+            <p className="text-sm font-bold text-slate-800">Upload Static PhonePe / GPay / Bank QR (Optional)</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Agar aap Dynamic QR ke alawa apna printed shop/bank QR bhi dikhana chahte hain, to yahan upload karein.
+            </p>
+            {canManage && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/60 px-3.5 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition">
+                  <Upload size={14} />
+                  <span>{feeQrFile?.name || (feeQrPreviewUrl ? "Replace Static QR" : "Upload QR Image")}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] || null;
+                      setFeeQrFile(picked);
+                      if (picked) setFeeQrPreviewUrl(URL.createObjectURL(picked));
+                    }}
+                    className="hidden"
+                  />
+                </label>
+                {feeQrPreviewUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFeeQrFile(null);
+                      setFeeQrPreviewUrl("");
+                      setForm({ ...form, fee_qr_url: "" });
+                    }}
+                    className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    Remove QR
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>

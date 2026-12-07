@@ -4,6 +4,7 @@ import FeatureGate from "@/components/FeatureGate";
 import { fetchInstitutionFeatures } from "@/lib/features";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
   Plus,
@@ -17,11 +18,23 @@ import {
   MessageCircle,
   Copy,
   Check,
+  QrCode,
+  Clock,
+  XCircle,
+  ExternalLink,
+  ShieldCheck,
+  Loader2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useUserAccess } from "@/lib/auth/permissions";
 import AccessDenied from "@/components/auth/AccessDenied";
-import { createWhatsAppUrl, formatFeeReminderMessage } from "@/lib/whatsapp";
+import {
+  createWhatsAppUrl,
+  formatFeeReceiptMessage,
+  formatFeeReminderMessage,
+} from "@/lib/whatsapp";
+import { resolveStorageUrl, resolveStorageUrlMap } from "@/lib/storage";
+import SchoolUpiQrCheckout from "@/components/payments/SchoolUpiQrCheckout";
 
 type S = {
   id: string;
@@ -58,7 +71,7 @@ export default function Fees() {
   const [orgName, setOrgName] = useState("Your Institution");
   const [months, setMonths] = useState<M[]>([]);
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<"dues" | "payments">("dues");
+  const [tab, setTab] = useState<"dues" | "approvals" | "payments">("dues");
   const [planOpen, setPlanOpen] = useState(false);
   const [selected, setSelected] = useState<S | null>(null);
   const [payOpen, setPayOpen] = useState<M | null>(null);
@@ -66,6 +79,39 @@ export default function Fees() {
   const [modalError, setModalError] = useState("");
   const [planError, setPlanError] = useState("");
   const [success, setSuccess] = useState("");
+
+  // School Direct UPI / Counter QR & Parent Proof Approval States
+  const [schoolUpi, setSchoolUpi] = useState<{
+    fee_upi_id: string | null;
+    fee_upi_name: string | null;
+    fee_qr_url: string | null;
+    fee_bank_details: string | null;
+  }>({
+    fee_upi_id: null,
+    fee_upi_name: null,
+    fee_qr_url: null,
+    fee_bank_details: null,
+  });
+  const [paymentRequests, setPaymentRequests] = useState<any[]>([]);
+  const [proofUrlMap, setProofUrlMap] = useState<Record<string, string>>({});
+  const [reviewingId, setReviewingId] = useState<string>("");
+  const [lastApprovedReceipt, setLastApprovedReceipt] = useState<{
+    studentName: string;
+    admissionNo: string;
+    phone?: string | null;
+    amount: number;
+    receiptNo: string;
+    receiptId?: string | null;
+    utrNumber?: string | null;
+  } | null>(null);
+
+  // Counter Dynamic QR Modal State (Option 2)
+  const [counterQrTarget, setCounterQrTarget] = useState<{
+    student: S;
+    monthRow: M;
+    amount: number;
+  } | null>(null);
+  const [counterConfirming, setCounterConfirming] = useState(false);
 
   // Bulk WhatsApp Defaulters Assistant State
   const [showDefaultersModal, setShowDefaultersModal] = useState(false);
@@ -95,7 +141,7 @@ export default function Fees() {
     const feat = await fetchInstitutionFeatures(s, org);
     if (feat && feat.fees === false) { setFeatureActive(false); return; }
     
-    const [stRes, orgRes, clRes] = await Promise.all([
+    const [stRes, orgRes, clRes, setRes, reqRes] = await Promise.all([
       s
         .from("students")
         .select("id,admission_no,first_name,last_name,phone,guardian_phone,father_name,class_id")
@@ -104,11 +150,45 @@ export default function Fees() {
         .order("first_name"),
       s.from("organizations").select("name").eq("id", org).single(),
       s.from("classes").select("id,name").eq("organization_id", org),
+      s
+        .from("organization_settings")
+        .select("fee_upi_id,fee_upi_name,fee_qr_url,fee_bank_details")
+        .eq("organization_id", org)
+        .maybeSingle(),
+      s
+        .from("fee_payment_requests")
+        .select("id,student_id,amount,utr_number,payment_method,screenshot_url,note,paid_on,status,rejection_reason,receipt_id,created_at")
+        .eq("organization_id", org)
+        .order("created_at", { ascending: false })
+        .limit(100),
     ]);
 
     setStudents(stRes.data || []);
     if (orgRes.data?.name) setOrgName(orgRes.data.name);
     setClasses(clRes.data || []);
+
+    if (setRes.data) {
+      const resolvedStaticQr = (setRes.data as any).fee_qr_url
+        ? await resolveStorageUrl(s, (setRes.data as any).fee_qr_url)
+        : null;
+      setSchoolUpi({
+        fee_upi_id: (setRes.data as any).fee_upi_id || null,
+        fee_upi_name: (setRes.data as any).fee_upi_name || orgRes.data?.name || null,
+        fee_qr_url: resolvedStaticQr || null,
+        fee_bank_details: (setRes.data as any).fee_bank_details || null,
+      });
+    }
+
+    if (!reqRes.error && reqRes.data) {
+      setPaymentRequests(reqRes.data);
+      const proofPaths = reqRes.data.map((r: any) => r.screenshot_url).filter(Boolean) as string[];
+      if (proofPaths.length > 0) {
+        const pMap = await resolveStorageUrlMap(s, proofPaths);
+        setProofUrlMap(pMap);
+      } else {
+        setProofUrlMap({});
+      }
+    }
 
     const { data: plans } = await s
       .from("student_fee_plans")
@@ -175,6 +255,144 @@ export default function Fees() {
       )
       .sort((a: any, b: any) => b.due - a.due);
   }, [months, map, q]);
+
+  const pendingRequestsCount = useMemo(
+    () => paymentRequests.filter((r) => r.status === "pending").length,
+    [paymentRequests]
+  );
+
+  const handleReviewRequest = async (reqRow: any, action: "approve" | "reject") => {
+    if (!canManage) return;
+    let rejectionReason = "";
+    if (action === "reject") {
+      const reason = prompt("Optional rejection reason (shown to parent):", "UTR could not be matched with school bank/UPI statement.");
+      if (reason === null) return;
+      rejectionReason = reason;
+    }
+
+    setReviewingId(reqRow.id);
+    setError("");
+    setSuccess("");
+    setLastApprovedReceipt(null);
+
+    try {
+      const { data: { session } } = await s.auth.getSession();
+      if (!session?.access_token) throw new Error("Session expired. Please login again.");
+
+      const res = await fetch("/api/fees/payment-requests/review", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ requestId: reqRow.id, action, rejectionReason }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to review payment request.");
+      }
+
+      const st = map[reqRow.student_id];
+      if (action === "approve") {
+        setSuccess(json.message || "Approved and official receipt generated!");
+        if (st) {
+          setLastApprovedReceipt({
+            studentName: `${st.first_name} ${st.last_name || ""}`.trim(),
+            admissionNo: st.admission_no,
+            phone: st.guardian_phone || st.phone,
+            amount: Number(reqRow.amount),
+            receiptNo: json.receiptNo || "Generated",
+            receiptId: json.receiptId,
+            utrNumber: reqRow.utr_number,
+          });
+        }
+      } else {
+        setSuccess("Payment verification rejected.");
+      }
+      await load();
+    } catch (err: any) {
+      setError(err.message || "Could not process verification request.");
+    } finally {
+      setReviewingId("");
+    }
+  };
+
+  const handleCounterQrConfirm = async (utr?: string) => {
+    if (!counterQrTarget || !org) return;
+    setCounterConfirming(true);
+    setError("");
+    try {
+      const { student, monthRow, amount } = counterQrTarget;
+      const today = new Date().toISOString().slice(0, 10);
+      const idempKey = crypto.randomUUID();
+      const refText = utr || `COUNTER-QR-${Date.now().toString().slice(-6)}`;
+
+      const { data: rpcData, error: e } = await s.rpc("record_fee_payment", {
+        p_organization_id: org,
+        p_student_id: student.id,
+        p_fee_month_id: monthRow.id,
+        p_amount: amount,
+        p_paid_on: today,
+        p_method: "upi",
+        p_reference: refText,
+        p_idempotency_key: idempKey,
+      });
+
+      let recNo = rpcData?.receipt_no || "";
+      let recId = rpcData?.payment_id || null;
+
+      if (e || (!rpcData?.success && !rpcData?.payment_id)) {
+        const genReceipt =
+          "REC-" + today.replace(/-/g, "").slice(0, 6) + "-" + Math.floor(1000 + Math.random() * 9000);
+        const { data: payRow, error: payErr } = await s
+          .from("fee_payments")
+          .insert({
+            organization_id: org,
+            student_id: student.id,
+            amount,
+            paid_on: today,
+            method: "upi",
+            reference: refText,
+            fee_month: monthRow.fee_month,
+            fee_month_id: monthRow.id,
+            receipt_no: genReceipt,
+            idempotency_key: idempKey,
+          })
+          .select("id, receipt_no")
+          .single();
+
+        if (payErr) throw payErr;
+        recNo = payRow.receipt_no;
+        recId = payRow.id;
+        const newPaid = Number(monthRow.amount_paid) + amount;
+        await s
+          .from("student_fee_months")
+          .update({
+            amount_paid: newPaid,
+            status: newPaid >= Number(monthRow.amount_due) ? "paid" : "partial",
+            paid_on: today,
+          })
+          .eq("id", monthRow.id);
+      }
+
+      setSuccess(`Counter UPI payment ₹${amount.toLocaleString("en-IN")} recorded! Receipt: ${recNo}`);
+      setLastApprovedReceipt({
+        studentName: `${student.first_name} ${student.last_name || ""}`.trim(),
+        admissionNo: student.admission_no,
+        phone: student.guardian_phone || student.phone,
+        amount,
+        receiptNo: recNo,
+        receiptId: recId,
+        utrNumber: refText,
+      });
+      setCounterQrTarget(null);
+      await load();
+    } catch (err: any) {
+      setError(err.message || "Could not record counter QR payment.");
+    } finally {
+      setCounterConfirming(false);
+    }
+  };
 
   const totalDue: number = grouped.reduce((a: number, g: any) => a + Number(g.due), 0);
 
@@ -425,38 +643,111 @@ export default function Fees() {
             {defaulters.length > 0 ? "1-Click Reminders Assistant Ready" : "All Accounts Cleared"}
           </p>
         </div>
+        <div className="rounded-2xl border bg-white p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-slate-500">Online Approvals</p>
+              {pendingRequestsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTab("approvals")}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black text-amber-800 border border-amber-300 cursor-pointer"
+                >
+                  {pendingRequestsCount} Pending
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-2xl font-bold">{pendingRequestsCount}</p>
+          </div>
+          <div className="mt-2 flex items-center justify-between text-xs">
+            <span className="text-slate-400">
+              {schoolUpi.fee_upi_id ? `UPI: ${schoolUpi.fee_upi_id}` : "School UPI not set"}
+            </span>
+            <Link href="/settings" className="font-bold text-purple-600 hover:underline">
+              {schoolUpi.fee_upi_id ? "Edit UPI" : "Setup UPI →"}
+            </Link>
+          </div>
+        </div>
       </div>
 
       {error && <div className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       {success && (
-        <div className="mt-4 flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
           <div className="flex items-center gap-2">
-            <CheckCircle2 size={18} className="text-emerald-600" />
-            <span>{success}</span>
+            <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+            <span className="font-medium">{success}</span>
           </div>
-          <button onClick={() => setSuccess("")} className="text-emerald-600 hover:text-emerald-800">
-            <X size={16} />
-          </button>
+          <div className="flex items-center gap-2">
+            {lastApprovedReceipt?.receiptId && (
+              <Link
+                href={`/fees/receipt/${lastApprovedReceipt.receiptId}`}
+                target="_blank"
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+              >
+                <Receipt size={13} /> Print Receipt
+              </Link>
+            )}
+            {lastApprovedReceipt?.phone && (
+              <a
+                href={createWhatsAppUrl(
+                  lastApprovedReceipt.phone,
+                  formatFeeReceiptMessage({
+                    schoolName: orgName,
+                    studentName: lastApprovedReceipt.studentName,
+                    admissionNo: lastApprovedReceipt.admissionNo,
+                    amount: lastApprovedReceipt.amount,
+                    receiptNo: lastApprovedReceipt.receiptNo,
+                    utrNumber: lastApprovedReceipt.utrNumber,
+                    originUrl,
+                    receiptId: lastApprovedReceipt.receiptId,
+                  })
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+              >
+                <MessageCircle size={13} /> WhatsApp Receipt
+              </a>
+            )}
+            <button onClick={() => setSuccess("")} className="text-emerald-600 hover:text-emerald-800 ml-1">
+              <X size={16} />
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="mt-6 flex gap-2">
+      <div className="mt-6 flex flex-wrap gap-2">
         <button
           onClick={() => setTab("dues")}
           className={
             tab === "dues"
-              ? "rounded-xl bg-slate-900 px-4 py-2 text-sm text-white"
-              : "rounded-xl border bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              ? "rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+              : "rounded-xl border bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
           }
         >
           Fee dues
         </button>
         <button
+          onClick={() => setTab("approvals")}
+          className={
+            tab === "approvals"
+              ? "inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+              : "inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
+          }
+        >
+          <span>Online Approvals</span>
+          {pendingRequestsCount > 0 && (
+            <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black text-slate-900">
+              {pendingRequestsCount}
+            </span>
+          )}
+        </button>
+        <button
           onClick={() => setTab("payments")}
           className={
             tab === "payments"
-              ? "rounded-xl bg-slate-900 px-4 py-2 text-sm text-white"
-              : "rounded-xl border bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              ? "rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+              : "rounded-xl border bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
           }
         >
           Payment history
@@ -513,6 +804,25 @@ export default function Fees() {
               </span>
 
               <div className="flex items-center gap-2">
+                {g.due > 0 && canManage && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const oldestDue = [...g.rows]
+                        .filter((r: M) => Math.max(0, Number(r.amount_due) - Number(r.amount_paid)) > 0)
+                        .sort((a: M, b: M) => a.fee_month.localeCompare(b.fee_month))[0];
+                      if (oldestDue) {
+                        const bal = Math.max(0, Number(oldestDue.amount_due) - Number(oldestDue.amount_paid));
+                        setCounterQrTarget({ student: g.student, monthRow: oldestDue, amount: bal });
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-xs font-bold text-purple-700 hover:bg-purple-100 transition cursor-pointer"
+                    title="Show School UPI Dynamic QR for Counter Payment"
+                  >
+                    <QrCode size={13} />
+                    <span className="hidden md:inline">QR Collect</span>
+                  </button>
+                )}
                 {g.due > 0 && (
                   <a
                     href={createWhatsAppUrl(
@@ -561,6 +871,145 @@ export default function Fees() {
           ))}
           {!grouped.length && (
             <div className="p-10 text-center text-sm text-slate-500">No students found.</div>
+          )}
+        </div>
+      ) : tab === "approvals" ? (
+        <div className="mt-4 overflow-hidden rounded-2xl border bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50/70 px-5 py-3.5">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Parent Online UPI / Bank Verification Queue
+              </h3>
+              <p className="text-xs text-slate-500">
+                Verify UTR against your bank/PhonePe alert and click Approve to instantly update ledger &amp; issue receipt.
+              </p>
+            </div>
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+              {pendingRequestsCount} Pending
+            </span>
+          </div>
+
+          {paymentRequests.length === 0 ? (
+            <div className="p-10 text-center text-sm text-slate-500">
+              No parent UPI payment submissions yet. When parents pay via Parent Portal or WhatsApp Quick-Pay links, their UTR proofs appear here.
+            </div>
+          ) : (
+            <div className="divide-y">
+              {paymentRequests
+                .filter((r) => {
+                  const st = map[r.student_id];
+                  if (!q.trim()) return true;
+                  const txt = `${st?.first_name || ""} ${st?.last_name || ""} ${st?.admission_no || ""} ${r.utr_number}`.toLowerCase();
+                  return txt.includes(q.toLowerCase());
+                })
+                .map((r) => {
+                  const st = map[r.student_id];
+                  const cleanProofPath = r.screenshot_url ? r.screenshot_url.trim().replace(/^\/+/, "") : "";
+                  const proofSignedUrl = r.screenshot_url
+                    ? proofUrlMap[r.screenshot_url] || proofUrlMap[cleanProofPath] || ""
+                    : "";
+                  const isBusy = reviewingId === r.id;
+
+                  return (
+                    <div
+                      key={r.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4 hover:bg-slate-50/60"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-sm text-slate-900">
+                            {st ? `${st.first_name} ${st.last_name || ""}` : "Student"}
+                          </span>
+                          {st && (
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-mono text-slate-600">
+                              {st.admission_no}
+                            </span>
+                          )}
+                          <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-purple-700">
+                            {r.payment_method}
+                          </span>
+                          {r.status === "pending" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              <Clock size={11} /> Pending Review
+                            </span>
+                          ) : r.status === "approved" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                              <CheckCircle2 size={11} /> Approved
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-800">
+                              <XCircle size={11} /> Rejected
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          Amount:{" "}
+                          <strong className="font-mono text-sm text-slate-900">
+                            ₹{Number(r.amount).toLocaleString("en-IN")}
+                          </strong>{" "}
+                          &bull; UTR: <strong className="font-mono text-purple-700">{r.utr_number}</strong>{" "}
+                          &bull; Paid on: {r.paid_on}
+                        </p>
+                        {r.rejection_reason && (
+                          <p className="text-[11px] font-semibold text-rose-600">
+                            Rejection reason: {r.rejection_reason}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {proofSignedUrl && (
+                          <a
+                            href={proofSignedUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                          >
+                            <ExternalLink size={12} /> View Slip
+                          </a>
+                        )}
+
+                        {r.status === "pending" && canManage && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleReviewRequest(r, "approve")}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                            >
+                              {isBusy ? (
+                                <Loader2 size={13} className="animate-spin" />
+                              ) : (
+                                <ShieldCheck size={14} />
+                              )}
+                              <span>Approve &amp; Receipt</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleReviewRequest(r, "reject")}
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                            >
+                              <XCircle size={13} />
+                              <span>Reject</span>
+                            </button>
+                          </>
+                        )}
+
+                        {r.status === "approved" && r.receipt_id && (
+                          <Link
+                            href={`/fees/receipt/${r.receipt_id}`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+                          >
+                            <Receipt size={13} /> Receipt
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
           )}
         </div>
       ) : (
@@ -714,14 +1163,102 @@ export default function Fees() {
                 {modalError}
               </div>
             )}
-            <button
-              disabled={isSubmitting}
-              onClick={savePayment}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
-            >
-              <Receipt size={16} />
-              {isSubmitting ? "Processing payment..." : "Save payment & receipt"}
-            </button>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                disabled={isSubmitting}
+                onClick={savePayment}
+                className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              >
+                <Receipt size={16} />
+                {isSubmitting ? "Processing payment..." : "Save payment & receipt"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const st = map[payOpen.student_id];
+                  const amt = Number(payment.amount) || Math.max(0, Number(payOpen.amount_due) - Number(payOpen.amount_paid));
+                  if (st) {
+                    setCounterQrTarget({ student: st, monthRow: payOpen, amount: amt });
+                    setPayOpen(null);
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-purple-300 bg-purple-50 px-4 py-3 text-sm font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer"
+              >
+                <QrCode size={16} />
+                <span>Show School QR</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* MODAL: COUNTER DYNAMIC SCHOOL QR COLLECTION (OPTION 2)          */}
+      {/* ============================================================== */}
+      {counterQrTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="my-6 w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-purple-800">
+                  Counter UPI QR Collection
+                </span>
+                <h2 className="mt-1.5 text-lg font-black text-slate-900">
+                  {counterQrTarget.student.first_name} {counterQrTarget.student.last_name || ""} ({counterQrTarget.student.admission_no})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Month:{" "}
+                  {new Date(counterQrTarget.monthRow.fee_month + "T00:00:00").toLocaleDateString("en-IN", {
+                    month: "long",
+                    year: "numeric",
+                  })}{" "}
+                  &bull; Collecting:{" "}
+                  <strong className="text-emerald-700 font-mono">
+                    ₹{counterQrTarget.amount.toLocaleString("en-IN")}
+                  </strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCounterQrTarget(null)}
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {!schoolUpi.fee_upi_id && !schoolUpi.fee_qr_url ? (
+              <div className="my-6 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center space-y-3">
+                <p className="text-sm font-bold text-amber-950">
+                  School UPI ID / QR abhi Settings me configure nahi hai!
+                </p>
+                <p className="text-xs text-amber-800">
+                  Counter par Dynamic QR dikhane ke liye pehle Settings me apna UPI ID save karein.
+                </p>
+                <Link
+                  href="/settings"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white"
+                >
+                  Configure School UPI in Settings →
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-4">
+                <SchoolUpiQrCheckout
+                  studentId={counterQrTarget.student.id}
+                  studentName={`${counterQrTarget.student.first_name} ${counterQrTarget.student.last_name || ""}`.trim()}
+                  admissionNo={counterQrTarget.student.admission_no}
+                  amountInRupees={counterQrTarget.amount}
+                  upiId={schoolUpi.fee_upi_id}
+                  payeeName={schoolUpi.fee_upi_name || orgName}
+                  staticQrUrl={schoolUpi.fee_qr_url}
+                  bankDetails={schoolUpi.fee_bank_details}
+                  mode="counter"
+                  counterConfirming={counterConfirming}
+                  onCounterConfirm={handleCounterQrConfirm}
+                />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -906,6 +1443,7 @@ function StudentLedger({
   onPay: (m: M) => void;
   onDeletePlan: () => void;
 }) {
+  const [copiedQuickLink, setCopiedQuickLink] = useState(false);
   const due = months.reduce(
     (a, m) => a + Math.max(0, Number(m.amount_due) - Number(m.amount_paid)),
     0
@@ -923,7 +1461,22 @@ function StudentLedger({
               {student.admission_no} · Outstanding ₹{due.toLocaleString("en-IN")}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {due > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(`${originUrl}/pay-fee?s=${encodeURIComponent(student.id)}`);
+                  setCopiedQuickLink(true);
+                  setTimeout(() => setCopiedQuickLink(false), 2000);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-bold text-purple-700 hover:bg-purple-100 transition cursor-pointer"
+                title="Copy 1-Click Payment Link for Parent"
+              >
+                {copiedQuickLink ? <Check size={13} /> : <Copy size={13} />}
+                <span>{copiedQuickLink ? "Pay Link Copied!" : "Copy Pay Link"}</span>
+              </button>
+            )}
             {due > 0 && (student.guardian_phone || student.phone) && (
               <a
                 href={createWhatsAppUrl(

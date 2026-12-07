@@ -79,9 +79,13 @@ export interface FeeReminderParams {
 
 export function formatFeeReminderMessage(params: FeeReminderParams): string {
   const org = (params.schoolName || params.institutionName || "School Administration").toUpperCase();
-  const { studentName, className, admissionNo, dueAmount, dueMonthsCount, schoolPhone } = params;
+  const { studentName, className, admissionNo, dueAmount, dueMonthsCount, schoolPhone, studentId, originUrl } = params;
   const numAmount = typeof dueAmount === "number" ? dueAmount.toLocaleString("en-IN") : dueAmount;
-  const pUrl = params.portalUrl || (params.originUrl ? `${params.originUrl}/parent-portal?id=${encodeURIComponent(admissionNo)}&magic=1` : "");
+  const quickPayUrl =
+    originUrl && studentId
+      ? `${originUrl}/pay-fee?s=${encodeURIComponent(studentId)}`
+      : "";
+  const pUrl = params.portalUrl || (originUrl ? `${originUrl}/parent-portal?id=${encodeURIComponent(admissionNo)}&magic=1` : "");
 
   return `🏫 *${org} - FEE REMINDER NOTICE*
 
@@ -94,10 +98,40 @@ This is a gentle reminder regarding the outstanding tuition fees for your child:
 🪪 *Student ID:* ${admissionNo}
 💰 *Pending Due Amount:* *₹${numAmount}*
 ${dueMonthsCount ? `⏳ *Overdue Period:* ${dueMonthsCount} Month(s)\n` : ""}
-Kindly clear the pending balance at the school fees counter at the earliest to ensure uninterrupted academic services.
+Kindly clear the pending balance via School UPI / QR or at the school fees counter at the earliest.
 
-${pUrl ? `🔗 *1-Click Student & Fee Portal:* \n${pUrl}\n` : ""}${schoolPhone ? `📞 *Accounts Helpdesk:* ${schoolPhone}\n` : ""}
+${quickPayUrl ? `💳 *1-Click Instant Fee Pay (UPI / QR):*\n${quickPayUrl}\n\n` : ""}${pUrl ? `🔗 *Student Portal & Ledger:*\n${pUrl}\n` : ""}${schoolPhone ? `📞 *Accounts Helpdesk:* ${schoolPhone}\n` : ""}
 _Thank you for your cooperation!_
+*Accounts & Finance Department*`;
+}
+
+export function formatFeeReceiptMessage(params: {
+  schoolName?: string;
+  studentName: string;
+  admissionNo: string;
+  amount: number | string;
+  receiptNo: string;
+  utrNumber?: string | null;
+  originUrl?: string;
+  receiptId?: string | null;
+}): string {
+  const org = (params.schoolName || "School Administration").toUpperCase();
+  const amt = typeof params.amount === "number" ? params.amount.toLocaleString("en-IN") : params.amount;
+  const receiptUrl =
+    params.originUrl && params.receiptId
+      ? `${params.originUrl}/fees/receipt/${params.receiptId}`
+      : "";
+
+  return `✅ *${org} - FEE PAYMENT CONFIRMED*
+
+Dear Parent,
+We have received and verified the school fee payment for *${params.studentName}* (ID: ${params.admissionNo}).
+
+💰 *Amount Paid:* ₹${amt}
+🧾 *Receipt No:* ${params.receiptNo}
+${params.utrNumber ? `🔢 *UTR / Ref No:* ${params.utrNumber}\n` : ""}
+${receiptUrl ? `📄 *Download Official Receipt:*\n${receiptUrl}\n` : ""}
+_Thank you for your timely payment!_
 *Accounts & Finance Department*`;
 }
 

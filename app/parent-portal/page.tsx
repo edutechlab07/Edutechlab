@@ -38,6 +38,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import SchoolUpiQrCheckout from "@/components/payments/SchoolUpiQrCheckout";
 
 type SubjectRow = {
   subject: string;
@@ -99,6 +100,11 @@ type PortalData = {
     marksheet_title: string;
     authorized_signatory: string;
     grading_scale: Array<{ min: number; grade: string; remark: string }>;
+    fee_upi_id?: string | null;
+    fee_upi_name?: string | null;
+    fee_qr_url?: string | null;
+    fee_bank_details?: string | null;
+    fee_payment_instructions?: string | null;
   };
   attendance: Array<{
     date: string;
@@ -123,6 +129,17 @@ type PortalData = {
       paid_on: string;
       method: string;
       reference: string | null;
+    }>;
+    payment_requests?: Array<{
+      id: string;
+      amount: number;
+      utr_number: string;
+      payment_method: string;
+      paid_on: string;
+      status: string;
+      rejection_reason?: string | null;
+      receipt_id?: string | null;
+      created_at: string;
     }>;
   };
   report_cards: ReportCard[];
@@ -1737,9 +1754,126 @@ export default function ParentPortalPage() {
               </div>
             </div>
 
-            {/* ONLINE FEE PAYMENT (RAZORPAY UPI & CARDS) */}
+            {/* ONLINE FEE PAYMENT: SCHOOL DIRECT UPI/QR (0% FEE) OR RAZORPAY FALLBACK */}
             {fees.balance > 0 ? (
-              <div className="rounded-3xl border-2 border-purple-300 bg-gradient-to-br from-purple-50 via-white to-indigo-50/50 p-6 sm:p-7 shadow-lg shadow-purple-900/5 relative overflow-hidden">
+              institute.fee_upi_id || institute.fee_qr_url || institute.fee_bank_details ? (
+                <div className="rounded-3xl border-2 border-emerald-300 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 p-5 sm:p-7 shadow-lg shadow-emerald-900/5 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-100 pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white shadow-md shadow-emerald-600/25">
+                        <QrCode size={24} />
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-emerald-800 border border-emerald-200">
+                            Direct to School Account
+                          </span>
+                          <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-bold text-purple-800">
+                            0% Gateway Charge
+                          </span>
+                        </div>
+                        <h3 className="mt-1 text-lg font-black text-slate-900">
+                          Pay Tuition Fee via School UPI / QR Code
+                        </h3>
+                        <p className="text-xs text-slate-600 font-medium">
+                          Google Pay, PhonePe, Paytm, ya Bank se pay karke UTR number submit karein — school confirm hote hi receipt mil jayegi.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-left sm:text-right">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Total Pending
+                      </span>
+                      <p className="text-2xl font-black text-amber-700 font-mono">
+                        ₹{fees.balance.toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Amount Picker */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPayAmountInput(String(fees.balance))}
+                        className={`rounded-xl px-3.5 py-2 text-xs font-black transition border cursor-pointer ${
+                          !payAmountInput || Number(payAmountInput) === fees.balance
+                            ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        Full Dues: ₹{fees.balance.toLocaleString("en-IN")}
+                      </button>
+                      {fees.balance > 1000 && (
+                        <button
+                          type="button"
+                          onClick={() => setPayAmountInput("1000")}
+                          className={`rounded-xl px-3.5 py-2 text-xs font-bold transition border cursor-pointer ${
+                            Number(payAmountInput) === 1000
+                              ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          ₹1,000 (Partial)
+                        </button>
+                      )}
+                      {fees.balance > 500 && (
+                        <button
+                          type="button"
+                          onClick={() => setPayAmountInput("500")}
+                          className={`rounded-xl px-3.5 py-2 text-xs font-bold transition border cursor-pointer ${
+                            Number(payAmountInput) === 500
+                              ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          ₹500 (Token)
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-slate-500">Custom ₹</span>
+                      <input
+                        type="number"
+                        min="1"
+                        max={fees.balance}
+                        value={payAmountInput}
+                        onChange={(e) => setPayAmountInput(e.target.value)}
+                        placeholder={String(fees.balance)}
+                        className="w-28 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-black font-mono text-slate-900 outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+
+                  <SchoolUpiQrCheckout
+                    studentId={student.id}
+                    studentName={`${student.first_name} ${student.last_name || ""}`.trim()}
+                    admissionNo={student.admission_no}
+                    amountInRupees={payAmountInput ? Number(payAmountInput) : fees.balance}
+                    upiId={institute.fee_upi_id}
+                    payeeName={institute.fee_upi_name || institute.name}
+                    staticQrUrl={institute.fee_qr_url}
+                    bankDetails={institute.fee_bank_details}
+                    instructions={institute.fee_payment_instructions}
+                    mode="parent"
+                    onProofSubmitted={(newReq) => {
+                      setData((prev) => {
+                        if (!prev) return prev;
+                        return {
+                          ...prev,
+                          fees: {
+                            ...prev.fees,
+                            payment_requests: [newReq, ...(prev.fees.payment_requests || [])],
+                          },
+                        };
+                      });
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="rounded-3xl border-2 border-purple-300 bg-gradient-to-br from-purple-50 via-white to-indigo-50/50 p-6 sm:p-7 shadow-lg shadow-purple-900/5 relative overflow-hidden">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-purple-100 pb-5">
                   <div className="flex items-center gap-3">
                     <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-600/25">
@@ -1886,6 +2020,7 @@ export default function ParentPortalPage() {
                   </div>
                 </div>
               </div>
+              )
             ) : (
               <div className="rounded-3xl border border-emerald-200 bg-emerald-50/60 p-6 text-center space-y-2">
                 <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500 text-white shadow-sm">
@@ -1895,6 +2030,67 @@ export default function ParentPortalPage() {
                 <p className="text-xs text-slate-600 max-w-sm mx-auto font-medium">
                   Aapke bachche ki saari fees jama hain. Koi bhi pending due balance nahi hai.
                 </p>
+              </div>
+            )}
+
+            {/* Submitted UPI / Bank Verification Requests Status */}
+            {fees.payment_requests && fees.payment_requests.length > 0 && (
+              <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-3">
+                <div>
+                  <h3 className="font-bold text-base text-slate-900">Submitted Online Payment Proofs (UTR)</h3>
+                  <p className="text-xs text-slate-500">
+                    Direct School UPI / Bank payments submitted for verification.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {fees.payment_requests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-slate-900">
+                          ₹{Number(req.amount).toLocaleString("en-IN")} &bull; UTR:{" "}
+                          <span className="font-mono text-purple-700">{req.utr_number}</span>
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Mode: <span className="uppercase">{req.payment_method}</span> &bull; Date: {req.paid_on}
+                        </p>
+                        {req.status === "rejected" && req.rejection_reason && (
+                          <p className="text-[11px] text-rose-600 font-semibold mt-0.5">
+                            Note: {req.rejection_reason}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {req.status === "approved" ? (
+                          <>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 font-bold text-emerald-800">
+                              <CheckCircle2 size={12} /> Verified &amp; Paid
+                            </span>
+                            {req.receipt_id && (
+                              <Link
+                                href={`/fees/receipt/${req.receipt_id}`}
+                                target="_blank"
+                                className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 font-bold text-white"
+                              >
+                                <Printer size={12} /> PDF Receipt
+                              </Link>
+                            )}
+                          </>
+                        ) : req.status === "rejected" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 font-bold text-rose-800">
+                            <XCircle size={12} /> Rejected
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 font-bold text-amber-800">
+                            <Clock size={12} /> Pending School Approval
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

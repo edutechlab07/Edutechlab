@@ -339,7 +339,7 @@ export async function POST(req: NextRequest) {
     const { data: orgSettings } = await admin
       .from("organization_settings")
       .select(
-        "phone, email, address, logo_url, currency, primary_color, secondary_color, marksheet_title, grading_scale, authorized_signatory"
+        "phone, email, address, logo_url, currency, primary_color, secondary_color, marksheet_title, grading_scale, authorized_signatory, fee_upi_id, fee_upi_name, fee_qr_url, fee_bank_details, fee_payment_instructions"
       )
       .eq("organization_id", matchedStudent.organization_id)
       .maybeSingle();
@@ -359,6 +359,24 @@ export async function POST(req: NextRequest) {
           resolvedLogoUrl = signedLogo?.signedUrl || admin.storage.from("institution-assets").getPublicUrl(cleanLogoPath).data?.publicUrl || null;
         } catch {
           resolvedLogoUrl = admin.storage.from("institution-assets").getPublicUrl(cleanLogoPath).data?.publicUrl || null;
+        }
+      }
+    }
+
+    let resolvedFeeQrUrl: string | null = null;
+    if (orgSettings?.fee_qr_url) {
+      const trimmedQr = orgSettings.fee_qr_url.trim();
+      if (trimmedQr.startsWith("http://") || trimmedQr.startsWith("https://") || trimmedQr.startsWith("data:")) {
+        resolvedFeeQrUrl = trimmedQr;
+      } else {
+        const cleanQrPath = trimmedQr.replace(/^institution-assets\//, "").replace(/^\/+/, "");
+        try {
+          const { data: signedQr } = await admin.storage
+            .from("institution-assets")
+            .createSignedUrl(cleanQrPath, 604800);
+          resolvedFeeQrUrl = signedQr?.signedUrl || admin.storage.from("institution-assets").getPublicUrl(cleanQrPath).data?.publicUrl || null;
+        } catch {
+          resolvedFeeQrUrl = admin.storage.from("institution-assets").getPublicUrl(cleanQrPath).data?.publicUrl || null;
         }
       }
     }
@@ -419,11 +437,19 @@ export async function POST(req: NextRequest) {
 
     const { data: feeDues } = await admin
       .from("student_fee_months")
-      .select("due_amount")
+      .select("amount_due, amount_paid")
       .eq("student_id", matchedStudent.id);
 
-    const totalDue = (feeDues || []).reduce((acc, d) => acc + Number(d.due_amount || 0), 0);
-    const balance = Math.max(0, totalDue - totalPaid);
+    const totalDue = (feeDues || []).reduce((acc, d) => acc + Number(d.amount_due || 0), 0);
+    const totalPaidFromMonths = (feeDues || []).reduce((acc, d) => acc + Number(d.amount_paid || 0), 0);
+    const balance = Math.max(0, totalDue - Math.max(totalPaid, totalPaidFromMonths));
+
+    const { data: feePaymentRequests } = await admin
+      .from("fee_payment_requests")
+      .select("id, amount, utr_number, payment_method, paid_on, status, rejection_reason, receipt_id, created_at")
+      .eq("student_id", matchedStudent.id)
+      .order("created_at", { ascending: false })
+      .limit(10);
 
     // 7. Comprehensive Report Cards & Exam Marks
     const { data: orgExams } = await admin
@@ -652,6 +678,11 @@ export async function POST(req: NextRequest) {
         marksheet_title: orgSettings?.marksheet_title || "Statement of Marks",
         authorized_signatory: orgSettings?.authorized_signatory || "Principal / Controller of Examinations",
         grading_scale: gradingScale,
+        fee_upi_id: orgSettings?.fee_upi_id || null,
+        fee_upi_name: orgSettings?.fee_upi_name || org?.name || "School Administration",
+        fee_qr_url: resolvedFeeQrUrl,
+        fee_bank_details: orgSettings?.fee_bank_details || null,
+        fee_payment_instructions: orgSettings?.fee_payment_instructions || null,
       },
       attendance: records.map((r) => ({
         date: r.attendance_date,
@@ -667,7 +698,7 @@ export async function POST(req: NextRequest) {
         today: todayRecord ? todayRecord.status : "unmarked",
       },
       fees: {
-        total_paid: totalPaid,
+        total_paid: Math.max(totalPaid, totalPaidFromMonths),
         total_due: totalDue,
         balance,
         payments: payments.map((p) => ({
@@ -677,6 +708,7 @@ export async function POST(req: NextRequest) {
           method: p.method,
           reference: p.reference,
         })),
+        payment_requests: feePaymentRequests || [],
       },
       report_cards: reportCards,
       homework: homeworkList,
