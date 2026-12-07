@@ -153,7 +153,7 @@ export default function FeeReceipt({
           <tbody>
             <tr className="border-b border-slate-100">
               <td className="p-4 font-semibold text-slate-900">
-                Tuition / Institutional Fee
+                {pay.student_one_time_fees?.title || "Tuition / Institutional Fee"}
                 {pay.note && <span className="block text-xs font-normal text-slate-400 mt-0.5">{pay.note}</span>}
               </td>
               <td className="p-4 text-slate-600">
@@ -162,7 +162,9 @@ export default function FeeReceipt({
                       month: "long",
                       year: "numeric",
                     })
-                  : "Regular Fee"}
+                  : pay.student_one_time_fees?.fee_type
+                    ? String(pay.student_one_time_fees.fee_type).replace(/_/g, " ").toUpperCase()
+                    : "One-Time / Extra Fee"}
               </td>
               <td className="p-4 text-right font-black font-mono text-slate-900 text-base">
                 {currency}

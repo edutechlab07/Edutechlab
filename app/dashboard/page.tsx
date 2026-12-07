@@ -39,6 +39,7 @@ import {
   UserCheck,
   UserX,
   FileSpreadsheet,
+  Banknote,
 } from "lucide-react";
 import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -68,6 +69,7 @@ const ROUTE_FEATURE_MAP: Record<string, FeatureKey> = {
   "/attendance": "attendance",
   "/fees": "fees",
   "/expenses": "expenses",
+  "/payroll": "payroll",
   "/exams": "exams",
   "/notices": "notices",
   "/official-notices": "official_notices",
@@ -86,6 +88,7 @@ const nav = [
   ["Attendance", "/attendance", ClipboardCheck, ["attendance.view", "attendance.manage"]],
   ["Fees & Receipts", "/fees", WalletCards, ["fees.view", "fees.manage", "fees.receipts"]],
   ["School Expenses", "/expenses", Receipt, ["settings.manage"]],
+  ["Staff Payroll", "/payroll", Banknote, ["teachers.manage", "fees.manage", "settings.manage"]],
   ["Exams & Results", "/exams", FileText, ["exams.view", "exams.manage", "results.manage"]],
   ["Notices", "/notices", Bell, ["notices.manage"]],
   ["Official Letter Pad", "/official-notices", FileSpreadsheet, ["notices.manage", "settings.manage"]],

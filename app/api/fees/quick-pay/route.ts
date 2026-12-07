@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Student record not found for this payment link." }, { status: 404 });
     }
 
-    const [{ data: org }, { data: orgSettings }, { data: feeMonths }, { data: requests }] = await Promise.all([
+    const [{ data: org }, { data: orgSettings }, { data: feeMonths }, { data: oneTimeFees }, { data: requests }] = await Promise.all([
       admin.from("organizations").select("id, name").eq("id", student.organization_id).single(),
       admin
         .from("organization_settings")
@@ -51,6 +51,11 @@ export async function GET(req: NextRequest) {
         .select("id, fee_month, amount_due, amount_paid, status")
         .eq("student_id", student.id)
         .order("fee_month", { ascending: true }),
+      admin
+        .from("student_one_time_fees")
+        .select("id, title, fee_type, amount_due, amount_paid, status, due_date")
+        .eq("student_id", student.id)
+        .order("due_date", { ascending: true }),
       admin
         .from("fee_payment_requests")
         .select("id, amount, utr_number, payment_method, paid_on, status, rejection_reason, receipt_id, created_at")
@@ -66,20 +71,33 @@ export async function GET(req: NextRequest) {
     ]);
 
     const months = feeMonths || [];
-    const totalDue = months.reduce((a, m) => a + Number(m.amount_due || 0), 0);
-    const totalPaid = months.reduce((a, m) => a + Number(m.amount_paid || 0), 0);
+    const extras = oneTimeFees || [];
+    const totalDue =
+      months.reduce((a, m) => a + Number(m.amount_due || 0), 0) +
+      extras.reduce((a, f) => a + Number(f.amount_due || 0), 0);
+    const totalPaid =
+      months.reduce((a, m) => a + Number(m.amount_paid || 0), 0) +
+      extras.reduce((a, f) => a + Number(f.amount_paid || 0), 0);
     const balance = Math.max(0, totalDue - totalPaid);
 
-    const unpaidMonths = months
-      .map((m) => ({
+    const unpaidMonths = [
+      ...months.map((m) => ({
         id: m.id,
         fee_month: m.fee_month,
         amount_due: Number(m.amount_due || 0),
         amount_paid: Number(m.amount_paid || 0),
         balance: Math.max(0, Number(m.amount_due || 0) - Number(m.amount_paid || 0)),
         status: m.status,
-      }))
-      .filter((m) => m.balance > 0);
+      })),
+      ...extras.map((f) => ({
+        id: f.id,
+        fee_month: f.title,
+        amount_due: Number(f.amount_due || 0),
+        amount_paid: Number(f.amount_paid || 0),
+        balance: Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)),
+        status: f.status,
+      })),
+    ].filter((m) => m.balance > 0);
 
     return NextResponse.json({
       success: true,

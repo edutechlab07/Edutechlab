@@ -12,6 +12,7 @@ export type FeatureKey =
   | "exams"
   | "notices"
   | "staff"
+  | "payroll"
   | "official_notices";
 
 export interface FeatureDefinition {
@@ -134,6 +135,14 @@ export const PLATFORM_FEATURES: FeatureDefinition[] = [
     category: "Finance & Accounts",
     description: "Track operational expenses (salaries, bills, rent, fuel) and calculate net cash operating surplus.",
     path: "/expenses",
+    defaultEnabled: true,
+  },
+  {
+    key: "payroll",
+    name: "Teacher & Staff Payroll",
+    category: "Finance & Accounts",
+    description: "Manage monthly teacher & staff salaries with paid leave allowance, protected weekly offs, and printable salary slips.",
+    path: "/payroll",
     defaultEnabled: true,
   },
 ];

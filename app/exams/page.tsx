@@ -4,13 +4,22 @@ import FeatureGate from "@/components/FeatureGate";
 import { fetchInstitutionFeatures } from "@/lib/features";
 
 import { useEffect, useState } from "react";
-import { Plus, Trash2, X, ArrowLeft, ClipboardList, Save, Minus } from "lucide-react";
+import { Plus, Trash2, X, ArrowLeft, ClipboardList, Save, Minus, CalendarClock, Ticket } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useUserAccess } from "@/lib/auth/permissions";
 import AccessDenied from "@/components/auth/AccessDenied";
 
 type Exam = { id: string; name: string; exam_date: string | null };
-type Subject = { subject: string; max_marks: string; pass_percentage: string };
+type Subject = {
+  id?: string;
+  subject: string;
+  max_marks: string;
+  pass_percentage: string;
+  exam_date?: string;
+  start_time?: string;
+  end_time?: string;
+  room_no?: string;
+};
 type Student = { id: string; first_name: string; last_name: string | null; admission_no: string };
 type Row = {
   subject: string;
@@ -39,8 +48,10 @@ export default function Exams() {
   const [examName, setExamName] = useState("");
   const [examDate, setExamDate] = useState("");
   const [newSubjects, setNewSubjects] = useState<Subject[]>([
-    { subject: "", max_marks: "100", pass_percentage: "30" },
+    { subject: "", max_marks: "100", pass_percentage: "30", exam_date: "", start_time: "09:30 AM", end_time: "12:30 PM", room_no: "" },
   ]);
+  const [datesheetExam, setDatesheetExam] = useState<Exam | null>(null);
+  const [datesheetRows, setDatesheetRows] = useState<Subject[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [resultSaved, setResultSaved] = useState(false);
@@ -67,7 +78,7 @@ export default function Exams() {
         .order("first_name"),
       supabase
         .from("exam_subjects")
-        .select("exam_id,subject,max_marks,pass_percentage,sort_order")
+        .select("id,exam_id,subject,max_marks,pass_percentage,sort_order,exam_date,start_time,end_time,room_no")
         .eq("organization_id", org)
         .order("sort_order"),
     ]);
@@ -77,9 +88,14 @@ export default function Exams() {
     const g: Record<string, Subject[]> = {};
     (subr.data || []).forEach((x: any) => {
       (g[x.exam_id] ||= []).push({
+        id: x.id,
         subject: x.subject,
         max_marks: String(x.max_marks),
         pass_percentage: String(x.pass_percentage),
+        exam_date: x.exam_date || "",
+        start_time: x.start_time || "",
+        end_time: x.end_time || "",
+        room_no: x.room_no || "",
       });
     });
     setSubjects(g);
@@ -117,6 +133,10 @@ export default function Exams() {
           subject: x.subject.trim(),
           max_marks: Number(x.max_marks || 100),
           pass_percentage: Number(x.pass_percentage || 30),
+          exam_date: x.exam_date || examDate || null,
+          start_time: x.start_time?.trim() || null,
+          end_time: x.end_time?.trim() || null,
+          room_no: x.room_no?.trim() || null,
           sort_order: i,
         }))
       );
@@ -125,7 +145,7 @@ export default function Exams() {
       setModal(null);
       setExamName("");
       setExamDate("");
-      setNewSubjects([{ subject: "", max_marks: "100", pass_percentage: "30" }]);
+      setNewSubjects([{ subject: "", max_marks: "100", pass_percentage: "30", exam_date: "", start_time: "09:30 AM", end_time: "12:30 PM", room_no: "" }]);
       await load();
     } catch (e: any) {
       setError(e.message || "Could not create exam.");
@@ -317,6 +337,35 @@ export default function Exams() {
               >
                 {resultSaved && selected?.id === e.id ? "View/Edit Result" : "View/Record Result"}
               </button>
+              <button
+                onClick={() => window.open(`/exams/${e.id}/admit-cards`, "_blank")}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-purple-700 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-purple-800"
+              >
+                <Ticket size={14} />
+                Admit Cards
+              </button>
+              {canManageExams && (
+                <button
+                  onClick={() => {
+                    setError("");
+                    setDatesheetExam(e);
+                    setDatesheetRows(
+                      (subjects[e.id] || []).map((s) => ({
+                        ...s,
+                        exam_date: s.exam_date || e.exam_date || "",
+                        start_time: s.start_time || "09:30 AM",
+                        end_time: s.end_time || "12:30 PM",
+                        room_no: s.room_no || "",
+                      }))
+                    );
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl border bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  title="Set subject exam datesheet & timings for Admit Cards"
+                >
+                  <CalendarClock size={14} />
+                  Datesheet
+                </button>
+              )}
               <button
                 onClick={() => window.open(`/exams/${e.id}/marksheets`, "_blank")}
                 className="rounded-xl border bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -535,12 +584,12 @@ export default function Exams() {
               />
             </div>
             <div className="mt-6 flex justify-between">
-              <h3 className="font-semibold text-slate-900">Subjects</h3>
+              <h3 className="font-semibold text-slate-900">Subjects &amp; Datesheet Schedule</h3>
               <button
                 onClick={() =>
                   setNewSubjects([
                     ...newSubjects,
-                    { subject: "", max_marks: "100", pass_percentage: "30" },
+                    { subject: "", max_marks: "100", pass_percentage: "30", exam_date: examDate || "", start_time: "09:30 AM", end_time: "12:30 PM", room_no: "" },
                   ])
                 }
                 className="rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-slate-50"
@@ -548,48 +597,83 @@ export default function Exams() {
                 + Add Subject
               </button>
             </div>
-            <div className="mt-3 space-y-2">
+            <div className="mt-3 space-y-2.5">
               {newSubjects.map((r, i) => (
-                <div key={i} className="grid gap-2 sm:grid-cols-[1fr_110px_110px_40px]">
-                  <input
-                    value={r.subject}
-                    onChange={(e) => {
-                      const a = [...newSubjects];
-                      a[i] = { ...a[i], subject: e.target.value };
-                      setNewSubjects(a);
-                    }}
-                    placeholder="Subject"
-                    className="rounded-lg border px-3 py-2 text-sm"
-                  />
-                  <input
-                    type="number"
-                    value={r.max_marks}
-                    onChange={(e) => {
-                      const a = [...newSubjects];
-                      a[i] = { ...a[i], max_marks: e.target.value };
-                      setNewSubjects(a);
-                    }}
-                    placeholder="Max marks"
-                    className="rounded-lg border px-3 py-2 text-sm"
-                  />
-                  <input
-                    type="number"
-                    value={r.pass_percentage}
-                    onChange={(e) => {
-                      const a = [...newSubjects];
-                      a[i] = { ...a[i], pass_percentage: e.target.value };
-                      setNewSubjects(a);
-                    }}
-                    placeholder="Pass %"
-                    className="rounded-lg border px-3 py-2 text-sm"
-                  />
-                  <button
-                    disabled={newSubjects.length === 1}
-                    onClick={() => setNewSubjects(newSubjects.filter((_, j) => j !== i))}
-                    className="rounded-lg border hover:bg-slate-50 disabled:opacity-50"
-                  >
-                    <Minus size={16} className="mx-auto" />
-                  </button>
+                <div key={i} className="rounded-xl border bg-slate-50/70 p-2.5 space-y-2">
+                  <div className="grid gap-2 sm:grid-cols-[1fr_100px_100px_40px]">
+                    <input
+                      value={r.subject}
+                      onChange={(e) => {
+                        const a = [...newSubjects];
+                        a[i] = { ...a[i], subject: e.target.value };
+                        setNewSubjects(a);
+                      }}
+                      placeholder="Subject name"
+                      className="rounded-lg border bg-white px-3 py-2 text-sm"
+                    />
+                    <input
+                      type="number"
+                      value={r.max_marks}
+                      onChange={(e) => {
+                        const a = [...newSubjects];
+                        a[i] = { ...a[i], max_marks: e.target.value };
+                        setNewSubjects(a);
+                      }}
+                      placeholder="Max marks"
+                      className="rounded-lg border bg-white px-3 py-2 text-sm"
+                    />
+                    <input
+                      type="number"
+                      value={r.pass_percentage}
+                      onChange={(e) => {
+                        const a = [...newSubjects];
+                        a[i] = { ...a[i], pass_percentage: e.target.value };
+                        setNewSubjects(a);
+                      }}
+                      placeholder="Pass %"
+                      className="rounded-lg border bg-white px-3 py-2 text-sm"
+                    />
+                    <button
+                      disabled={newSubjects.length === 1}
+                      onClick={() => setNewSubjects(newSubjects.filter((_, j) => j !== i))}
+                      className="rounded-lg border bg-white hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      <Minus size={16} className="mx-auto" />
+                    </button>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <input
+                      type="date"
+                      value={r.exam_date || ""}
+                      onChange={(e) => {
+                        const a = [...newSubjects];
+                        a[i] = { ...a[i], exam_date: e.target.value };
+                        setNewSubjects(a);
+                      }}
+                      className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                      title="Subject Exam Date"
+                    />
+                    <input
+                      value={r.start_time || ""}
+                      onChange={(e) => {
+                        const a = [...newSubjects];
+                        a[i] = { ...a[i], start_time: e.target.value };
+                        setNewSubjects(a);
+                      }}
+                      placeholder="Start time (e.g. 09:30 AM)"
+                      className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      value={r.end_time || ""}
+                      onChange={(e) => {
+                        const a = [...newSubjects];
+                        a[i] = { ...a[i], end_time: e.target.value };
+                        setNewSubjects(a);
+                      }}
+                      placeholder="End time (e.g. 12:30 PM)"
+                      className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -635,6 +719,106 @@ export default function Exams() {
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {datesheetExam && canManageExams && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex justify-between">
+              <div>
+                <h2 className="text-xl font-bold">Exam Datesheet &amp; Timings</h2>
+                <p className="text-sm text-slate-500">
+                  {datesheetExam.name} — shown automatically on student Admit Cards.
+                </p>
+              </div>
+              <button onClick={() => setDatesheetExam(null)}>
+                <X />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              {datesheetRows.map((row, idx) => (
+                <div key={row.id || row.subject} className="rounded-xl border bg-slate-50 p-3 space-y-2">
+                  <div className="font-semibold text-sm text-slate-900">{row.subject}</div>
+                  <div className="grid gap-2 sm:grid-cols-4">
+                    <input
+                      type="date"
+                      value={row.exam_date || ""}
+                      onChange={(e) => {
+                        const next = [...datesheetRows];
+                        next[idx] = { ...next[idx], exam_date: e.target.value };
+                        setDatesheetRows(next);
+                      }}
+                      className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      value={row.start_time || ""}
+                      onChange={(e) => {
+                        const next = [...datesheetRows];
+                        next[idx] = { ...next[idx], start_time: e.target.value };
+                        setDatesheetRows(next);
+                      }}
+                      placeholder="Start (09:30 AM)"
+                      className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      value={row.end_time || ""}
+                      onChange={(e) => {
+                        const next = [...datesheetRows];
+                        next[idx] = { ...next[idx], end_time: e.target.value };
+                        setDatesheetRows(next);
+                      }}
+                      placeholder="End (12:30 PM)"
+                      className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      value={row.room_no || ""}
+                      onChange={(e) => {
+                        const next = [...datesheetRows];
+                        next[idx] = { ...next[idx], room_no: e.target.value };
+                        setDatesheetRows(next);
+                      }}
+                      placeholder="Room / Hall (opt)"
+                      className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                setError("");
+                try {
+                  for (const row of datesheetRows) {
+                    if (!row.id) continue;
+                    await supabase
+                      .from("exam_subjects")
+                      .update({
+                        exam_date: row.exam_date || null,
+                        start_time: row.start_time?.trim() || null,
+                        end_time: row.end_time?.trim() || null,
+                        room_no: row.room_no?.trim() || null,
+                      })
+                      .eq("id", row.id)
+                      .eq("organization_id", org);
+                  }
+                  setDatesheetExam(null);
+                  await load();
+                } catch (err: any) {
+                  setError(err.message || "Could not save datesheet.");
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="mt-5 w-full rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {saving ? "Saving Datesheet..." : "Save Datesheet & Open Admit Cards Ready"}
+            </button>
           </div>
         </div>
       )}

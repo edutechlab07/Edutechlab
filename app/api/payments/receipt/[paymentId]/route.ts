@@ -20,7 +20,7 @@ export async function GET(
     // 1. Fetch fee_payments record
     const { data: pay, error: pe } = await admin
       .from("fee_payments")
-      .select("id, student_id, organization_id, amount, paid_on, method, reference, note, receipt_no, fee_month, created_at")
+      .select("id, student_id, organization_id, amount, paid_on, method, reference, note, receipt_no, fee_month, one_time_fee_id, student_one_time_fees(title, fee_type), created_at")
       .eq("id", paymentId)
       .maybeSingle();
 

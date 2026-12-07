@@ -55,6 +55,18 @@ type M = {
   status: string;
   paid_on: string | null;
 };
+type OneTimeFee = {
+  id: string;
+  student_id: string;
+  title: string;
+  fee_type: string;
+  amount_due: number;
+  amount_paid: number;
+  status: string;
+  due_date: string;
+  paid_on: string | null;
+  note: string | null;
+};
 
 // FeatureGate state flag
 export default function Fees() {
@@ -70,14 +82,19 @@ export default function Fees() {
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const [orgName, setOrgName] = useState("Your Institution");
   const [months, setMonths] = useState<M[]>([]);
+  const [oneTimeFees, setOneTimeFees] = useState<OneTimeFee[]>([]);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"dues" | "approvals" | "payments">("dues");
   const [planOpen, setPlanOpen] = useState(false);
+  const [extraOpen, setExtraOpen] = useState(false);
   const [selected, setSelected] = useState<S | null>(null);
   const [payOpen, setPayOpen] = useState<M | null>(null);
+  const [payOneTimeOpen, setPayOneTimeOpen] = useState<OneTimeFee | null>(null);
   const [error, setError] = useState("");
   const [modalError, setModalError] = useState("");
   const [planError, setPlanError] = useState("");
+  const [extraError, setExtraError] = useState("");
+  const [savingBulk, setSavingBulk] = useState(false);
   const [success, setSuccess] = useState("");
 
   // School Direct UPI / Counter QR & Parent Proof Approval States
@@ -119,9 +136,22 @@ export default function Fees() {
   const [copiedDefaulters, setCopiedDefaulters] = useState(false);
 
   const [plan, setPlan] = useState({
+    mode: "class" as "class" | "student",
+    class_id: "",
     student_id: "",
     monthly_amount: "",
     applied_from: new Date().toISOString().slice(0, 10),
+    update_existing_unpaid: true,
+    note: "",
+  });
+  const [extraForm, setExtraForm] = useState({
+    mode: "class" as "class" | "student",
+    class_id: "",
+    student_id: "",
+    fee_type: "exam",
+    title: "Exam Fee",
+    amount_due: "",
+    due_date: new Date().toISOString().slice(0, 10),
     note: "",
   });
   const [payment, setPayment] = useState({
@@ -218,12 +248,20 @@ export default function Fees() {
       }
     }
 
-    const { data: ms } = await s
-      .from("student_fee_months")
-      .select("id,student_id,fee_month,amount_due,amount_paid,status,paid_on")
-      .eq("organization_id", org)
-      .order("fee_month", { ascending: false });
+    const [{ data: ms }, { data: ot }] = await Promise.all([
+      s
+        .from("student_fee_months")
+        .select("id,student_id,fee_month,amount_due,amount_paid,status,paid_on")
+        .eq("organization_id", org)
+        .order("fee_month", { ascending: false }),
+      s
+        .from("student_one_time_fees")
+        .select("id,student_id,title,fee_type,amount_due,amount_paid,status,due_date,paid_on,note")
+        .eq("organization_id", org)
+        .order("due_date", { ascending: false }),
+    ]);
     setMonths(ms || []);
+    setOneTimeFees(ot || []);
   };
 
   useEffect(() => {
@@ -235,18 +273,37 @@ export default function Fees() {
   const map = useMemo(() => Object.fromEntries(students.map((x) => [x.id, x])), [students]);
   const grouped = useMemo(() => {
     const out: any = {};
+    const ensureEntry = (st: S) => {
+      if (!out[st.id]) {
+        out[st.id] = { student: st, rows: [], extraRows: [], due: 0, months: 0, extraDueCount: 0 };
+      }
+      return out[st.id];
+    };
+
     months.forEach((m) => {
       const st = map[m.student_id];
       if (!st) return;
-      const key = m.student_id;
-      if (!out[key]) out[key] = { student: st, rows: [], due: 0, months: 0 };
+      const entry = ensureEntry(st);
       const balance = Math.max(0, Number(m.amount_due) - Number(m.amount_paid));
-      out[key].rows.push(m);
+      entry.rows.push(m);
       if (balance > 0) {
-        out[key].due += balance;
-        out[key].months++;
+        entry.due += balance;
+        entry.months++;
       }
     });
+
+    oneTimeFees.forEach((f) => {
+      const st = map[f.student_id];
+      if (!st) return;
+      const entry = ensureEntry(st);
+      const balance = Math.max(0, Number(f.amount_due) - Number(f.amount_paid));
+      entry.extraRows.push(f);
+      if (balance > 0) {
+        entry.due += balance;
+        entry.extraDueCount++;
+      }
+    });
+
     return Object.values(out)
       .filter((g: any) =>
         (g.student.first_name + " " + (g.student.last_name || "") + " " + g.student.admission_no)
@@ -254,7 +311,7 @@ export default function Fees() {
           .includes(q.toLowerCase())
       )
       .sort((a: any, b: any) => b.due - a.due);
-  }, [months, map, q]);
+  }, [months, oneTimeFees, map, q]);
 
   const pendingRequestsCount = useMemo(
     () => paymentRequests.filter((r) => r.status === "pending").length,
@@ -432,25 +489,251 @@ export default function Fees() {
       setPlanError("You do not have permission to configure fee plans.");
       return;
     }
-    if (!plan.student_id || !plan.monthly_amount) {
-      setPlanError("Student and monthly fee are required.");
+    const amt = Number(plan.monthly_amount);
+    if (!amt || amt <= 0) {
+      setPlanError("Monthly fee amount must be greater than zero.");
       return;
     }
-    const r = await s.from("student_fee_plans").insert({
-      organization_id: org,
-      student_id: plan.student_id,
-      monthly_amount: Number(plan.monthly_amount),
-      applied_from: plan.applied_from,
-      note: plan.note || null,
-    });
-    if (r.error) {
-      setPlanError(r.error.message);
+
+    let targetStudents: S[] = [];
+    if (plan.mode === "class") {
+      if (!plan.class_id) {
+        setPlanError("Please select a class for bulk monthly fee assignment.");
+        return;
+      }
+      targetStudents = students.filter((st) => st.class_id === plan.class_id);
+      if (!targetStudents.length) {
+        setPlanError("No active students found in the selected class.");
+        return;
+      }
     } else {
-      setSuccess("Monthly fee plan applied successfully!");
+      if (!plan.student_id) {
+        setPlanError("Please select a student.");
+        return;
+      }
+      const st = students.find((x) => x.id === plan.student_id);
+      if (st) targetStudents = [st];
+    }
+
+    setSavingBulk(true);
+    try {
+      const targetIds = targetStudents.map((st) => st.id);
+      // Deactivate previous active plans for target students so monthly ledger stays clean
+      await s
+        .from("student_fee_plans")
+        .update({ active: false })
+        .eq("organization_id", org)
+        .eq("active", true)
+        .in("student_id", targetIds);
+
+      const inserts = targetIds.map((student_id) => ({
+        organization_id: org,
+        student_id,
+        monthly_amount: amt,
+        applied_from: plan.applied_from,
+        note: plan.note.trim() || null,
+        active: true,
+      }));
+
+      const r = await s.from("student_fee_plans").insert(inserts);
+      if (r.error) throw r.error;
+
+      // Optionally update existing completely unpaid months from applied_from onwards
+      if (plan.update_existing_unpaid) {
+        const startMonth = plan.applied_from.slice(0, 7) + "-01";
+        await s
+          .from("student_fee_months")
+          .update({ amount_due: amt })
+          .eq("organization_id", org)
+          .in("student_id", targetIds)
+          .eq("amount_paid", 0)
+          .gte("fee_month", startMonth);
+      }
+
+      const cName = plan.mode === "class" ? classMap.get(plan.class_id) || "selected class" : targetStudents[0]?.first_name;
+      setSuccess(
+        `Monthly fee of ₹${amt.toLocaleString("en-IN")} applied to ${targetStudents.length} student(s) (${cName})!`
+      );
       setPlanOpen(false);
       setPlanError("");
-      setPlan({ student_id: "", monthly_amount: "", applied_from: new Date().toISOString().slice(0, 10), note: "" });
-      load();
+      setPlan({
+        mode: "class",
+        class_id: "",
+        student_id: "",
+        monthly_amount: "",
+        applied_from: new Date().toISOString().slice(0, 10),
+        update_existing_unpaid: true,
+        note: "",
+      });
+      await load();
+    } catch (err: any) {
+      setPlanError(err.message || "Could not apply fee plan.");
+    } finally {
+      setSavingBulk(false);
+    }
+  };
+
+  const saveExtraFee = async () => {
+    setExtraError("");
+    setError("");
+    if (!canManage) {
+      setExtraError("You do not have permission to add fees.");
+      return;
+    }
+    const amt = Number(extraForm.amount_due);
+    if (!extraForm.title.trim() || !amt || amt <= 0) {
+      setExtraError("Fee title and valid amount are required.");
+      return;
+    }
+
+    let targetStudents: S[] = [];
+    if (extraForm.mode === "class") {
+      if (!extraForm.class_id) {
+        setExtraError("Please select a class.");
+        return;
+      }
+      targetStudents = students.filter((st) => st.class_id === extraForm.class_id);
+      if (!targetStudents.length) {
+        setExtraError("No active students found in the selected class.");
+        return;
+      }
+    } else {
+      if (!extraForm.student_id) {
+        setExtraError("Please select a student.");
+        return;
+      }
+      const st = students.find((x) => x.id === extraForm.student_id);
+      if (st) targetStudents = [st];
+    }
+
+    setSavingBulk(true);
+    try {
+      const inserts = targetStudents.map((st) => ({
+        organization_id: org,
+        student_id: st.id,
+        title: extraForm.title.trim(),
+        fee_type: extraForm.fee_type,
+        amount_due: amt,
+        amount_paid: 0,
+        status: "pending",
+        due_date: extraForm.due_date || new Date().toISOString().slice(0, 10),
+        note: extraForm.note.trim() || null,
+      }));
+      const { error: insErr } = await s.from("student_one_time_fees").insert(inserts);
+      if (insErr) throw insErr;
+
+      setSuccess(
+        `One-time fee "${extraForm.title.trim()}" (₹${amt.toLocaleString("en-IN")}) added for ${targetStudents.length} student(s)!`
+      );
+      setExtraOpen(false);
+      setExtraForm({
+        mode: "class",
+        class_id: "",
+        student_id: "",
+        fee_type: "exam",
+        title: "Exam Fee",
+        amount_due: "",
+        due_date: new Date().toISOString().slice(0, 10),
+        note: "",
+      });
+      await load();
+    } catch (err: any) {
+      setExtraError(err.message || "Failed to add one-time fee.");
+    } finally {
+      setSavingBulk(false);
+    }
+  };
+
+  const saveOneTimePayment = async () => {
+    if (!payOneTimeOpen || paymentLock.current) return;
+    if (!canManage) {
+      setModalError("You do not have permission to record fee payments.");
+      return;
+    }
+    setModalError("");
+    setError("");
+    paymentLock.current = true;
+    setIsSubmitting(true);
+
+    try {
+      const amount = Number(payment.amount);
+      const outstanding = Math.max(
+        0,
+        Number(payOneTimeOpen.amount_due) - Number(payOneTimeOpen.amount_paid)
+      );
+      if (!amount || amount <= 0) {
+        setModalError("Payment amount must be greater than zero.");
+        return;
+      }
+      if (amount > outstanding) {
+        setModalError("Payment cannot exceed the outstanding balance.");
+        return;
+      }
+
+      const key = paymentKey || crypto.randomUUID();
+      if (!paymentKey) setPaymentKey(key);
+
+      const genReceipt =
+        "REC-" +
+        (payment.paid_on || new Date().toISOString().slice(0, 10)).replace(/-/g, "").slice(0, 6) +
+        "-" +
+        Math.floor(1000 + Math.random() * 9000);
+
+      const { data: payRow, error: payErr } = await s
+        .from("fee_payments")
+        .insert({
+          organization_id: org,
+          student_id: payOneTimeOpen.student_id,
+          amount,
+          paid_on: payment.paid_on,
+          method: payment.method,
+          reference: payment.reference || null,
+          note: payOneTimeOpen.title,
+          one_time_fee_id: payOneTimeOpen.id,
+          receipt_no: genReceipt,
+          idempotency_key: key,
+        })
+        .select("id, receipt_no")
+        .single();
+
+      if (payErr) throw payErr;
+
+      const newPaid = Number(payOneTimeOpen.amount_paid) + amount;
+      const newStatus = newPaid >= Number(payOneTimeOpen.amount_due) ? "paid" : "partial";
+      await s
+        .from("student_one_time_fees")
+        .update({
+          amount_paid: newPaid,
+          status: newStatus,
+          paid_on: payment.paid_on,
+        })
+        .eq("id", payOneTimeOpen.id);
+
+      const st = map[payOneTimeOpen.student_id];
+      if (st) {
+        setLastApprovedReceipt({
+          studentName: `${st.first_name} ${st.last_name || ""}`.trim(),
+          admissionNo: st.admission_no,
+          phone: st.guardian_phone || st.phone,
+          amount,
+          receiptNo: payRow?.receipt_no || genReceipt,
+          receiptId: payRow?.id || null,
+          utrNumber: payment.reference || null,
+        });
+      }
+
+      setSuccess(
+        `Payment of ₹${amount.toLocaleString("en-IN")} recorded for "${payOneTimeOpen.title}"! Receipt: ${payRow?.receipt_no || genReceipt}`
+      );
+      setPayOneTimeOpen(null);
+      setPaymentKey(null);
+      setPayment({ amount: "", paid_on: new Date().toISOString().slice(0, 10), method: "cash", reference: "" });
+      await load();
+    } catch (err: any) {
+      setModalError(err.message || "Failed to record one-time fee payment.");
+    } finally {
+      paymentLock.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -601,16 +884,28 @@ export default function Fees() {
           </p>
         </div>
         {canManage && (
-          <button
-            onClick={() => {
-              setPlanError("");
-              setPlanOpen(true);
-            }}
-            className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
-          >
-            <Plus size={17} className="mr-1 inline" />
-            Set monthly fee
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => {
+                setExtraError("");
+                setExtraOpen(true);
+              }}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 cursor-pointer"
+            >
+              <Plus size={16} className="mr-1 inline" />
+              Add Extra / One-Time Fee
+            </button>
+            <button
+              onClick={() => {
+                setPlanError("");
+                setPlanOpen(true);
+              }}
+              className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 cursor-pointer"
+            >
+              <Plus size={17} className="mr-1 inline" />
+              Set Bulk / Monthly Fee
+            </button>
+          </div>
         )}
       </div>
 
@@ -795,9 +1090,16 @@ export default function Fees() {
                 )}
               </button>
 
-              <span className={g.months ? "font-semibold text-amber-700 text-xs" : "text-slate-400 text-xs"}>
-                {g.months} month{g.months === 1 ? "" : "s"}
-              </span>
+              <div className="text-right">
+                <span className={g.months ? "font-semibold text-amber-700 text-xs block" : "text-slate-400 text-xs block"}>
+                  {g.months} month{g.months === 1 ? "" : "s"}
+                </span>
+                {g.extraDueCount > 0 && (
+                  <span className="inline-block mt-0.5 rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
+                    +{g.extraDueCount} extra fee{g.extraDueCount === 1 ? "" : "s"}
+                  </span>
+                )}
+              </div>
 
               <span className="font-bold text-sm text-slate-900">
                 ₹{g.due.toLocaleString("en-IN")}
@@ -1027,6 +1329,7 @@ export default function Fees() {
         <StudentLedger
           student={selected}
           months={months.filter((m) => m.student_id === selected.id)}
+          extraFees={oneTimeFees.filter((f) => f.student_id === selected.id)}
           canManage={canManage}
           orgName={orgName}
           originUrl={originUrl}
@@ -1038,6 +1341,23 @@ export default function Fees() {
             setError("");
             setPaymentKey(crypto.randomUUID());
             setPayment({ ...payment, amount: String(Number(m.amount_due) - Number(m.amount_paid)) });
+          }}
+          onPayOneTime={(f) => {
+            setPayOneTimeOpen(f);
+            setModalError("");
+            setError("");
+            setPaymentKey(crypto.randomUUID());
+            setPayment({ ...payment, amount: String(Number(f.amount_due) - Number(f.amount_paid)) });
+          }}
+          onDeleteOneTime={async (f) => {
+            if (!canManage) return;
+            if (Number(f.amount_paid) > 0) {
+              setError("Cannot delete a one-time fee that already has recorded payments.");
+              return;
+            }
+            if (!confirm(`Remove "${f.title}" from this student?`)) return;
+            await s.from("student_one_time_fees").delete().eq("id", f.id).eq("organization_id", org);
+            await load();
           }}
           onDeletePlan={async () => {
             if (!canManage) return;
@@ -1056,30 +1376,82 @@ export default function Fees() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex justify-between">
-              <h2 className="text-xl font-bold">Set monthly fee</h2>
+              <div>
+                <h2 className="text-xl font-bold">Set Bulk / Monthly Tuition Fee</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Apply monthly tuition fee to an entire class in 1 click or a single student.
+                </p>
+              </div>
               <button onClick={() => setPlanOpen(false)}>
                 <X />
               </button>
             </div>
-            <div className="mt-5 space-y-3">
-              <select
-                value={plan.student_id}
-                onChange={(e) => setPlan({ ...plan, student_id: e.target.value })}
-                className="w-full rounded-xl border px-3 py-2.5 text-sm"
+
+            <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setPlan({ ...plan, mode: "class" })}
+                className={
+                  plan.mode === "class"
+                    ? "rounded-lg bg-white py-2 text-xs font-bold text-slate-900 shadow-sm"
+                    : "rounded-lg py-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+                }
               >
-                <option value="">Select student</option>
-                {students.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.admission_no} — {x.first_name} {x.last_name || ""}
-                  </option>
-                ))}
-              </select>
+                Entire Class (Bulk)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlan({ ...plan, mode: "student" })}
+                className={
+                  plan.mode === "student"
+                    ? "rounded-lg bg-white py-2 text-xs font-bold text-slate-900 shadow-sm"
+                    : "rounded-lg py-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+                }
+              >
+                Single Student
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {plan.mode === "class" ? (
+                <div>
+                  <select
+                    value={plan.class_id}
+                    onChange={(e) => setPlan({ ...plan, class_id: e.target.value })}
+                    className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                  >
+                    <option value="">Select Class (Bulk Apply)</option>
+                    {classes.map((c) => {
+                      const cnt = students.filter((st) => st.class_id === c.id).length;
+                      return (
+                        <option key={c.id} value={c.id}>
+                          {c.name} ({cnt} active student{cnt === 1 ? "" : "s"})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              ) : (
+                <select
+                  value={plan.student_id}
+                  onChange={(e) => setPlan({ ...plan, student_id: e.target.value })}
+                  className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                >
+                  <option value="">Select student</option>
+                  {students.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.admission_no} — {x.first_name} {x.last_name || ""}
+                    </option>
+                  ))}
+                </select>
+              )}
+
               <input
                 type="number"
                 min="0"
                 value={plan.monthly_amount}
                 onChange={(e) => setPlan({ ...plan, monthly_amount: e.target.value })}
-                placeholder="Monthly fee"
+                placeholder="Monthly fee (₹)"
                 className="w-full rounded-xl border px-3 py-2.5 text-sm"
               />
               <label className="block text-sm">
@@ -1091,10 +1463,19 @@ export default function Fees() {
                   className="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm"
                 />
               </label>
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={plan.update_existing_unpaid}
+                  onChange={(e) => setPlan({ ...plan, update_existing_unpaid: e.target.checked })}
+                  className="rounded border-slate-300"
+                />
+                <span>Also update existing unpaid pending months from this date</span>
+              </label>
               <input
                 value={plan.note}
                 onChange={(e) => setPlan({ ...plan, note: e.target.value })}
-                placeholder="Note (optional)"
+                placeholder="Note (optional, e.g. Session 2026-27 Tuition)"
                 className="w-full rounded-xl border px-3 py-2.5 text-sm"
               />
             </div>
@@ -1104,10 +1485,229 @@ export default function Fees() {
               </div>
             )}
             <button
+              disabled={savingBulk}
               onClick={savePlan}
-              className="mt-5 w-full rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+              className="mt-5 w-full rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
             >
-              Apply monthly fee
+              {savingBulk
+                ? "Applying..."
+                : plan.mode === "class"
+                  ? "Apply Monthly Fee to Class"
+                  : "Apply Monthly Fee"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {extraOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex justify-between">
+              <div>
+                <h2 className="text-xl font-bold">Add One-Time / Extra Fee</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Charge Exam Fee, Admission Fee, Annual/Tie-Belt or Bus Fee to a class or student.
+                </p>
+              </div>
+              <button onClick={() => setExtraOpen(false)}>
+                <X />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setExtraForm({ ...extraForm, mode: "class" })}
+                className={
+                  extraForm.mode === "class"
+                    ? "rounded-lg bg-white py-2 text-xs font-bold text-slate-900 shadow-sm"
+                    : "rounded-lg py-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+                }
+              >
+                Entire Class (Bulk)
+              </button>
+              <button
+                type="button"
+                onClick={() => setExtraForm({ ...extraForm, mode: "student" })}
+                className={
+                  extraForm.mode === "student"
+                    ? "rounded-lg bg-white py-2 text-xs font-bold text-slate-900 shadow-sm"
+                    : "rounded-lg py-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+                }
+              >
+                Single Student
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {extraForm.mode === "class" ? (
+                <select
+                  value={extraForm.class_id}
+                  onChange={(e) => setExtraForm({ ...extraForm, class_id: e.target.value })}
+                  className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                >
+                  <option value="">Select Class (Bulk Apply)</option>
+                  {classes.map((c) => {
+                    const cnt = students.filter((st) => st.class_id === c.id).length;
+                    return (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({cnt} active student{cnt === 1 ? "" : "s"})
+                      </option>
+                    );
+                  })}
+                </select>
+              ) : (
+                <select
+                  value={extraForm.student_id}
+                  onChange={(e) => setExtraForm({ ...extraForm, student_id: e.target.value })}
+                  className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                >
+                  <option value="">Select student</option>
+                  {students.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.admission_no} — {x.first_name} {x.last_name || ""}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <select
+                  value={extraForm.fee_type}
+                  onChange={(e) => {
+                    const ft = e.target.value;
+                    const defaultTitles: Record<string, string> = {
+                      exam: "Exam Fee",
+                      admission: "Admission Fee",
+                      annual: "Annual / Activity Fee",
+                      transport: "Transport / Bus Fee",
+                      one_time: "One-Time Fee",
+                      other: "Other Fee",
+                    };
+                    setExtraForm({
+                      ...extraForm,
+                      fee_type: ft,
+                      title: defaultTitles[ft] || extraForm.title,
+                    });
+                  }}
+                  className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                >
+                  <option value="exam">Exam Fee</option>
+                  <option value="admission">Admission Fee</option>
+                  <option value="annual">Annual / Cultural / ID Fee</option>
+                  <option value="transport">Transport / Bus Fee</option>
+                  <option value="one_time">One-Time Fee</option>
+                  <option value="other">Other Charge</option>
+                </select>
+                <input
+                  value={extraForm.title}
+                  onChange={(e) => setExtraForm({ ...extraForm, title: e.target.value })}
+                  placeholder="Fee Title (e.g. Half Yearly Exam Fee)"
+                  className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  type="number"
+                  min="1"
+                  value={extraForm.amount_due}
+                  onChange={(e) => setExtraForm({ ...extraForm, amount_due: e.target.value })}
+                  placeholder="Amount (₹)"
+                  className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                />
+                <input
+                  type="date"
+                  value={extraForm.due_date}
+                  onChange={(e) => setExtraForm({ ...extraForm, due_date: e.target.value })}
+                  className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                />
+              </div>
+
+              <input
+                value={extraForm.note}
+                onChange={(e) => setExtraForm({ ...extraForm, note: e.target.value })}
+                placeholder="Note (optional)"
+                className="w-full rounded-xl border px-3 py-2.5 text-sm"
+              />
+            </div>
+
+            {extraError && (
+              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                {extraError}
+              </div>
+            )}
+            <button
+              disabled={savingBulk}
+              onClick={saveExtraFee}
+              className="mt-5 w-full rounded-xl bg-purple-700 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-800 disabled:opacity-50"
+            >
+              {savingBulk
+                ? "Adding..."
+                : extraForm.mode === "class"
+                  ? "Add Fee to Entire Class"
+                  : "Add One-Time Fee"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {payOneTimeOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex justify-between">
+              <h2 className="text-xl font-bold">Receive Extra Fee Payment</h2>
+              <button onClick={() => setPayOneTimeOpen(null)}>
+                <X />
+              </button>
+            </div>
+            <p className="mt-2 text-sm text-slate-500">
+              {map[payOneTimeOpen.student_id]?.first_name} · <b>{payOneTimeOpen.title}</b> · Outstanding ₹
+              {(Number(payOneTimeOpen.amount_due) - Number(payOneTimeOpen.amount_paid)).toLocaleString("en-IN")}
+            </p>
+            <div className="mt-5 space-y-3">
+              <input
+                type="number"
+                min="0"
+                value={payment.amount}
+                onChange={(e) => setPayment({ ...payment, amount: e.target.value })}
+                className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                placeholder="Amount"
+              />
+              <input
+                type="date"
+                value={payment.paid_on}
+                onChange={(e) => setPayment({ ...payment, paid_on: e.target.value })}
+                className="w-full rounded-xl border px-3 py-2.5 text-sm"
+              />
+              <select
+                value={payment.method}
+                onChange={(e) => setPayment({ ...payment, method: e.target.value })}
+                className="w-full rounded-xl border px-3 py-2.5 text-sm"
+              >
+                <option value="cash">cash</option>
+                <option value="upi">upi</option>
+                <option value="bank">bank</option>
+                <option value="card">card</option>
+              </select>
+              <input
+                value={payment.reference}
+                onChange={(e) => setPayment({ ...payment, reference: e.target.value })}
+                placeholder="Reference / transaction ID"
+                className="w-full rounded-xl border px-3 py-2.5 text-sm"
+              />
+            </div>
+            {modalError && (
+              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                {modalError}
+              </div>
+            )}
+            <button
+              disabled={isSubmitting}
+              onClick={saveOneTimePayment}
+              className="mt-5 w-full rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
+            >
+              {isSubmitting ? "Recording…" : "Save payment & Generate Receipt"}
             </button>
           </div>
         </div>
@@ -1425,29 +2025,37 @@ export default function Fees() {
 function StudentLedger({
   student,
   months,
+  extraFees,
   canManage,
   orgName,
   originUrl,
   className,
   onClose,
   onPay,
+  onPayOneTime,
+  onDeleteOneTime,
   onDeletePlan,
 }: {
   student: S;
   months: M[];
+  extraFees: OneTimeFee[];
   canManage: boolean;
   orgName: string;
   originUrl: string;
   className?: string;
   onClose: () => void;
   onPay: (m: M) => void;
+  onPayOneTime: (f: OneTimeFee) => void;
+  onDeleteOneTime: (f: OneTimeFee) => void;
   onDeletePlan: () => void;
 }) {
   const [copiedQuickLink, setCopiedQuickLink] = useState(false);
-  const due = months.reduce(
-    (a, m) => a + Math.max(0, Number(m.amount_due) - Number(m.amount_paid)),
-    0
-  );
+  const due =
+    months.reduce((a, m) => a + Math.max(0, Number(m.amount_due) - Number(m.amount_paid)), 0) +
+    extraFees.reduce((a, f) => a + Math.max(0, Number(f.amount_due) - Number(f.amount_paid)), 0);
+  const totalPaid =
+    months.reduce((a, m) => a + Number(m.amount_paid), 0) +
+    extraFees.reduce((a, f) => a + Number(f.amount_paid), 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -1520,11 +2128,66 @@ function StudentLedger({
             </div>
             <div className="rounded-xl border p-3">
               <small className="text-slate-500">Paid</small>
-              <b className="mt-1 block">
-                ₹{months.reduce((a, m) => a + Number(m.amount_paid), 0).toLocaleString("en-IN")}
-              </b>
+              <b className="mt-1 block">₹{totalPaid.toLocaleString("en-IN")}</b>
             </div>
           </div>
+
+          {extraFees.length > 0 && (
+            <div className="mt-5 overflow-hidden rounded-xl border border-purple-200">
+              <div className="bg-purple-50 px-3 py-2 text-xs font-bold uppercase tracking-wide text-purple-800">
+                One-Time &amp; Extra Fees
+              </div>
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-xs text-slate-500">
+                  <tr>
+                    <th className="p-3 text-left">Fee Title</th>
+                    <th className="p-3">Due</th>
+                    <th className="p-3">Paid</th>
+                    <th className="p-3">Balance</th>
+                    <th className="p-3"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {extraFees.map((f) => {
+                    const bal = Math.max(0, Number(f.amount_due) - Number(f.amount_paid));
+                    return (
+                      <tr key={f.id} className="border-t">
+                        <td className="p-3 font-medium">
+                          <div>{f.title}</div>
+                          <span className="text-[11px] uppercase text-slate-400">
+                            {f.fee_type.replace(/_/g, " ")} · Due {f.due_date}
+                          </span>
+                        </td>
+                        <td className="p-3 text-center">₹{Number(f.amount_due).toLocaleString("en-IN")}</td>
+                        <td className="p-3 text-center">₹{Number(f.amount_paid).toLocaleString("en-IN")}</td>
+                        <td className="p-3 text-center font-semibold">₹{bal.toLocaleString("en-IN")}</td>
+                        <td className="p-3 text-right space-x-2">
+                          {f.status !== "paid" && canManage && (
+                            <button
+                              onClick={() => onPayOneTime(f)}
+                              className="rounded-lg bg-purple-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-800"
+                            >
+                              Receive
+                            </button>
+                          )}
+                          {Number(f.amount_paid) === 0 && canManage && (
+                            <button
+                              onClick={() => onDeleteOneTime(f)}
+                              className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                              title="Remove extra fee"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           <div className="mt-5 overflow-hidden rounded-xl border">
             <table className="w-full text-sm">
               <thead className="bg-slate-50">
@@ -1602,7 +2265,7 @@ function PaymentHistory({
     (async () => {
       const { data } = await s
         .from("fee_payments")
-        .select("id,student_id,amount,paid_on,method,reference,receipt_no,fee_month,fee_month_id")
+        .select("id,student_id,amount,paid_on,method,reference,receipt_no,fee_month,fee_month_id,one_time_fee_id,note")
         .eq("organization_id", org)
         .order("paid_on", { ascending: false });
       setRows(data || []);
@@ -1613,32 +2276,53 @@ function PaymentHistory({
 
   const del = async (r: any) => {
     if (!canManage) return;
-    if (!confirm("Delete this payment? The month's paid amount will be reversed.")) return;
+    if (!confirm("Delete this payment? The due balance will be restored.")) return;
     setBusy(r.id);
 
     try {
-      // 1. Try atomic reverse_fee_payment RPC
-      const { error: rpcErr } = await s.rpc("reverse_fee_payment", { p_payment_id: r.id });
-      if (rpcErr) {
-        // Fallback for transitional DB state
-        const { data: m } = await s
-          .from("student_fee_months")
+      // 1. Reverse one-time fee if linked
+      if (r.one_time_fee_id) {
+        const { data: ot } = await s
+          .from("student_one_time_fees")
           .select("amount_paid, amount_due")
-          .eq("id", r.fee_month_id)
+          .eq("id", r.one_time_fee_id)
           .single();
-
-        if (m) {
-          const paid = Math.max(0, Number(m.amount_paid) - Number(r.amount));
+        if (ot) {
+          const paid = Math.max(0, Number(ot.amount_paid) - Number(r.amount));
           await s
-            .from("student_fee_months")
+            .from("student_one_time_fees")
             .update({
               amount_paid: paid,
-              status: paid === 0 ? "due" : paid >= Number(m.amount_due) ? "paid" : "partial",
+              status: paid === 0 ? "pending" : paid >= Number(ot.amount_due) ? "paid" : "partial",
               paid_on: paid === 0 ? null : r.paid_on,
             })
-            .eq("id", r.fee_month_id);
+            .eq("id", r.one_time_fee_id);
         }
         await s.from("fee_payments").delete().eq("id", r.id);
+      } else {
+        // 2. Try atomic reverse_fee_payment RPC
+        const { error: rpcErr } = await s.rpc("reverse_fee_payment", { p_payment_id: r.id });
+        if (rpcErr) {
+          // Fallback for transitional DB state
+          const { data: m } = await s
+            .from("student_fee_months")
+            .select("amount_paid, amount_due")
+            .eq("id", r.fee_month_id)
+            .single();
+
+          if (m) {
+            const paid = Math.max(0, Number(m.amount_paid) - Number(r.amount));
+            await s
+              .from("student_fee_months")
+              .update({
+                amount_paid: paid,
+                status: paid === 0 ? "due" : paid >= Number(m.amount_due) ? "paid" : "partial",
+                paid_on: paid === 0 ? null : r.paid_on,
+              })
+              .eq("id", r.fee_month_id);
+          }
+          await s.from("fee_payments").delete().eq("id", r.id);
+        }
       }
       setRows((v) => v.filter((x) => x.id !== r.id));
       onRefresh();
@@ -1673,7 +2357,9 @@ function PaymentHistory({
                 <td className="p-4 font-medium">
                   {map[r.student_id]?.first_name} {map[r.student_id]?.last_name || ""}
                 </td>
-                <td className="p-4 text-slate-600">{r.fee_month || "—"}</td>
+                <td className="p-4 text-slate-600">
+                  {r.fee_month || (r.one_time_fee_id ? r.note || "Extra Fee" : "—")}
+                </td>
                 <td className="p-4 font-semibold">₹{Number(r.amount).toLocaleString("en-IN")}</td>
                 <td className="p-4 text-slate-600">{r.paid_on}</td>
                 <td className="p-4 capitalize text-slate-600">{r.method}</td>

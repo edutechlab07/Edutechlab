@@ -440,8 +440,17 @@ export async function POST(req: NextRequest) {
       .select("amount_due, amount_paid")
       .eq("student_id", matchedStudent.id);
 
-    const totalDue = (feeDues || []).reduce((acc, d) => acc + Number(d.amount_due || 0), 0);
-    const totalPaidFromMonths = (feeDues || []).reduce((acc, d) => acc + Number(d.amount_paid || 0), 0);
+    const { data: oneTimeDues } = await admin
+      .from("student_one_time_fees")
+      .select("amount_due, amount_paid")
+      .eq("student_id", matchedStudent.id);
+
+    const totalDue =
+      (feeDues || []).reduce((acc, d) => acc + Number(d.amount_due || 0), 0) +
+      (oneTimeDues || []).reduce((acc, d) => acc + Number(d.amount_due || 0), 0);
+    const totalPaidFromMonths =
+      (feeDues || []).reduce((acc, d) => acc + Number(d.amount_paid || 0), 0) +
+      (oneTimeDues || []).reduce((acc, d) => acc + Number(d.amount_paid || 0), 0);
     const balance = Math.max(0, totalDue - Math.max(totalPaid, totalPaidFromMonths));
 
     const { data: feePaymentRequests } = await admin

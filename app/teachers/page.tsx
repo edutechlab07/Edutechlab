@@ -4,7 +4,8 @@ import FeatureGate from "@/components/FeatureGate";
 import { fetchInstitutionFeatures } from "@/lib/features";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Trash2, X, Pencil, ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { Plus, Search, Trash2, X, Pencil, ArrowLeft, Banknote } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useUserAccess } from "@/lib/auth/permissions";
 import AccessDenied from "@/components/auth/AccessDenied";
@@ -136,15 +137,24 @@ export default function Teachers() {
           <h1 className="mt-1 text-3xl font-bold">Teachers</h1>
           <p className="mt-2 text-sm text-slate-500">Live teaching staff records.</p>
         </div>
-        {canManage && (
-          <button
-            onClick={() => setOpen(true)}
-            className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/payroll"
+            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 shadow-sm hover:bg-emerald-100"
           >
-            <Plus size={17} />
-            Add teacher
-          </button>
-        )}
+            <Banknote size={17} />
+            Staff Payroll &amp; Leaves
+          </Link>
+          {canManage && (
+            <button
+              onClick={() => setOpen(true)}
+              className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+            >
+              <Plus size={17} />
+              Add teacher
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="mt-7 flex items-center gap-2 rounded-xl border bg-white px-3 py-2 shadow-sm">

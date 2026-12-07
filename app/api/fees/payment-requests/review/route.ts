@@ -174,6 +174,65 @@ export async function POST(req: NextRequest) {
       allocatedCount++;
     }
 
+    // Next allocate across any unpaid student_one_time_fees
+    if (remaining > 0) {
+      const { data: openExtras } = await admin
+        .from("student_one_time_fees")
+        .select("id, title, amount_due, amount_paid, status")
+        .eq("organization_id", feeReq.organization_id)
+        .eq("student_id", feeReq.student_id)
+        .neq("status", "paid")
+        .order("due_date", { ascending: true });
+
+      for (const ex of openExtras || []) {
+        if (remaining <= 0) break;
+        const balance = Math.max(0, Number(ex.amount_due || 0) - Number(ex.amount_paid || 0));
+        if (balance <= 0) continue;
+
+        const applyAmt = Math.min(remaining, balance);
+        const receiptNo = `REC-${ym}-${String(seq++).padStart(4, "0")}`;
+        const idempKey = `fpreq-${feeReq.id}-ext-${ex.id}`;
+
+        const { data: payRow, error: payErr } = await admin
+          .from("fee_payments")
+          .insert({
+            organization_id: feeReq.organization_id,
+            student_id: feeReq.student_id,
+            amount: applyAmt,
+            paid_on: paidOn,
+            method: feeReq.payment_method || "upi",
+            reference: feeReq.utr_number,
+            note: `${ex.title} (UTR: ${feeReq.utr_number})`,
+            receipt_no: receiptNo,
+            one_time_fee_id: ex.id,
+            idempotency_key: idempKey,
+          })
+          .select("id, receipt_no")
+          .single();
+
+        if (payErr) throw payErr;
+
+        if (!firstReceiptId) {
+          firstReceiptId = payRow.id;
+          firstReceiptNo = payRow.receipt_no;
+        }
+
+        const newPaid = Number(ex.amount_paid || 0) + applyAmt;
+        const newStatus = newPaid >= Number(ex.amount_due || 0) ? "paid" : "partial";
+        await admin
+          .from("student_one_time_fees")
+          .update({
+            amount_paid: newPaid,
+            status: newStatus,
+            paid_on: paidOn,
+          })
+          .eq("id", ex.id);
+
+        remaining -= applyAmt;
+        allocatedCount++;
+      }
+    }
+
     // If no open months left or extra credit remains, record an unlinked advance fee payment
     if (remaining > 0) {
       const receiptNo = `REC-${ym}-${String(seq++).padStart(4, "0")}`;
