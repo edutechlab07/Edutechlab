@@ -269,6 +269,8 @@ type PlatformSettings = {
   youtube_demo_url: string;
   standard_rate: number;
   pro_rate: number;
+  razorpay_enabled: boolean;
+  upi_enabled: boolean;
 };
 
 const MASTER_ACCESS_CODE = "Edutechlab@#78692";
@@ -280,6 +282,7 @@ export default function SuperAdminPage() {
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [institutions, setInstitutions] = useState<InstitutionItem[]>([]);
   const [paymentRequests, setPaymentRequests] = useState<PaymentRequest[]>([]);
+  const [savingGateways, setSavingGateways] = useState(false);
   const [pricing, setPricing] = useState<PlatformSettings>({
     base_price: 149,
     base_students: 20,
@@ -299,6 +302,8 @@ export default function SuperAdminPage() {
     youtube_demo_url: "",
     standard_rate: 5,
     pro_rate: 7,
+    razorpay_enabled: false,
+    upi_enabled: true,
   });
 
   const [activeTab, setActiveTab] = useState<
@@ -771,6 +776,8 @@ export default function SuperAdminPage() {
           youtube_demo_url: settingsRes.data.youtube_demo_url || "",
           standard_rate: Number(settingsRes.data.standard_rate || 5),
           pro_rate: Number(settingsRes.data.pro_rate || 7),
+          razorpay_enabled: settingsRes.data.razorpay_enabled === true,
+          upi_enabled: settingsRes.data.upi_enabled !== false,
         });
       }
     } catch (err: any) {
@@ -2338,6 +2345,55 @@ Warm regards,
     }
   };
 
+  // Instant Toggle for Subscription Payment Gateways (Razorpay Auto-Approve vs Business UPI QR)
+  const handleToggleGateway = async (gateway: "razorpay" | "upi") => {
+    const nextRazorpay = gateway === "razorpay" ? !pricing.razorpay_enabled : pricing.razorpay_enabled;
+    const nextUpi = gateway === "upi" ? !pricing.upi_enabled : pricing.upi_enabled;
+
+    setSavingGateways(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      let ok = false;
+      try {
+        const { error: rpcErr } = await supabase.rpc("admin_set_payment_gateways", {
+          p_razorpay_enabled: nextRazorpay,
+          p_upi_enabled: nextUpi,
+          p_master_code: MASTER_ACCESS_CODE,
+        });
+        if (!rpcErr) ok = true;
+      } catch {}
+
+      if (!ok) {
+        const { error: directErr } = await supabase
+          .from("platform_settings")
+          .update({
+            razorpay_enabled: nextRazorpay,
+            upi_enabled: nextUpi,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", "global");
+        if (directErr) throw directErr;
+      }
+
+      setPricing((prev) => ({
+        ...prev,
+        razorpay_enabled: nextRazorpay,
+        upi_enabled: nextUpi,
+      }));
+      setSuccess(
+        `Payment Gateway updated! Razorpay: ${nextRazorpay ? "ACTIVE (Auto-Approved)" : "PAUSED"} • Business UPI QR: ${
+          nextUpi ? "ACTIVE (Admin Approval)" : "PAUSED"
+        }`
+      );
+    } catch (err: any) {
+      setError(err.message || "Failed to toggle payment gateway.");
+    } finally {
+      setSavingGateways(false);
+    }
+  };
+
   // Save Pricing & Website Platform Settings
   const handleSavePricing = async (e: FormEvent) => {
     e.preventDefault();
@@ -2348,7 +2404,7 @@ Warm regards,
     try {
       let rpcSuccess = false;
       try {
-        const { error: rpcErr } = await supabase.rpc("admin_save_platform_settings_v2", {
+        const { error: rpcErr } = await supabase.rpc("admin_save_platform_settings_v3", {
           p_base_price: pricing.base_price,
           p_base_students: pricing.base_students,
           p_extra_student_rate: pricing.extra_student_rate,
@@ -2367,6 +2423,8 @@ Warm regards,
           p_youtube_demo_url: pricing.youtube_demo_url.trim(),
           p_standard_rate: pricing.standard_rate,
           p_pro_rate: pricing.pro_rate,
+          p_razorpay_enabled: pricing.razorpay_enabled,
+          p_upi_enabled: pricing.upi_enabled,
           p_master_code: MASTER_ACCESS_CODE,
         });
         if (!rpcErr) rpcSuccess = true;
@@ -2395,12 +2453,14 @@ Warm regards,
             youtube_demo_url: pricing.youtube_demo_url.trim(),
             standard_rate: pricing.standard_rate,
             pro_rate: pricing.pro_rate,
+            razorpay_enabled: pricing.razorpay_enabled,
+            upi_enabled: pricing.upi_enabled,
             updated_at: new Date().toISOString(),
           })
           .eq("id", "global");
 
         if (directErr) {
-          await supabase.rpc("admin_save_platform_settings", {
+          await supabase.rpc("admin_save_platform_settings_v2", {
             p_base_price: pricing.base_price,
             p_base_students: pricing.base_students,
             p_extra_student_rate: pricing.extra_student_rate,
@@ -2410,12 +2470,21 @@ Warm regards,
             p_contact_phone: pricing.contact_phone.trim(),
             p_contact_email: pricing.contact_email.trim(),
             p_upi_qr_url: pricing.upi_qr_url,
+            p_whatsapp_number: pricing.whatsapp_number.trim(),
+            p_brand_name: pricing.brand_name.trim(),
+            p_brand_tagline: pricing.brand_tagline.trim(),
+            p_company_address: pricing.company_address.trim(),
+            p_announcement_text: pricing.announcement_text.trim(),
+            p_announcement_active: pricing.announcement_active,
+            p_youtube_demo_url: pricing.youtube_demo_url.trim(),
+            p_standard_rate: pricing.standard_rate,
+            p_pro_rate: pricing.pro_rate,
             p_master_code: MASTER_ACCESS_CODE,
           });
         }
       }
 
-      setSuccess("Website branding, WhatsApp number, contact info, and pricing saved successfully!");
+      setSuccess("Website branding, payment gateway toggles, UPI ID, and pricing saved successfully!");
     } catch (err: any) {
       setError(err.message || "Failed to save platform settings.");
     } finally {
@@ -3337,11 +3406,42 @@ For any assistance or setup guidance, we are just a message away! 🚀`;
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="border-b border-slate-100 p-5">
-              <h2 className="text-lg font-bold text-slate-900">Subscription Payment Verifications</h2>
-              <p className="text-xs text-slate-500">
-                Review UPI transaction references (UTR) and payment screenshots. Approve to activate monthly access.
-              </p>
+            <div className="border-b border-slate-100 p-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Subscription Payment Verifications</h2>
+                <p className="text-xs text-slate-500">
+                  Review UPI transaction references (UTR) and payment screenshots. Approve to activate monthly access.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold border ${
+                    pricing.upi_enabled
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                      : "bg-slate-100 text-slate-500 border-slate-200"
+                  }`}
+                >
+                  <QrCode size={12} />
+                  Business UPI QR: {pricing.upi_enabled ? "ON" : "PAUSED"}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold border ${
+                    pricing.razorpay_enabled
+                      ? "bg-purple-50 text-purple-800 border-purple-200"
+                      : "bg-amber-50 text-amber-800 border-amber-200"
+                  }`}
+                >
+                  <CreditCard size={12} />
+                  Razorpay: {pricing.razorpay_enabled ? "AUTO-APPROVED ON" : "PAUSED"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("pricing")}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  Switch Gateways →
+                </button>
+              </div>
             </div>
 
           <div className="overflow-x-auto">
@@ -4604,6 +4704,136 @@ For any assistance or setup guidance, we are just a message away! 🚀`;
       {/* ============================================================== */}
       {activeTab === "pricing" && (
         <form onSubmit={handleSavePricing} className="mt-6 space-y-6">
+          {/* SUBSCRIPTION PAYMENT GATEWAY CONTROLS (RAZORPAY VS BUSINESS UPI QR) */}
+          <div className="rounded-3xl border-2 border-purple-200 bg-gradient-to-br from-white via-purple-50/30 to-emerald-50/30 p-6 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="rounded-xl bg-slate-900 p-2.5 text-white shadow-xs">
+                  <CreditCard size={20} />
+                </span>
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900">
+                    Subscription Payment Gateway Controls
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Sirf jo option yahan ON rahega wahi schools ko <strong>/subscription</strong> page par dikhega. Dono ON rakhne par dono options dikhenge.
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-full bg-slate-900 px-3 py-1 text-[11px] font-bold text-white">
+                Instant Live Control
+              </span>
+            </div>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              {/* Toggle 1: Razorpay Auto-Approval Gateway */}
+              <div
+                className={`rounded-2xl border-2 p-5 transition ${
+                  pricing.razorpay_enabled
+                    ? "border-purple-400 bg-purple-50/60"
+                    : "border-amber-200 bg-amber-50/50"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-extrabold text-slate-900">
+                        1. Razorpay Gateway
+                      </h3>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                          pricing.razorpay_enabled
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-200 text-amber-900"
+                        }`}
+                      >
+                        {pricing.razorpay_enabled ? "Active • Auto-Approved" : "Paused"}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                      ON karne par schools UPI/Card/NetBanking se pay karenge aur payment verify hote hi{" "}
+                      <strong>turant Auto-Approve</strong> ho jayega. Pause karne par code aur API keys safe rahengi, sirf checkout hide ho jayega.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={savingGateways}
+                    onClick={() => handleToggleGateway("razorpay")}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50 ${
+                      pricing.razorpay_enabled
+                        ? "bg-amber-600 text-white hover:bg-amber-700"
+                        : "bg-purple-700 text-white hover:bg-purple-800"
+                    }`}
+                  >
+                    {pricing.razorpay_enabled ? (
+                      <>
+                        <Pause size={14} /> Pause Razorpay
+                      </>
+                    ) : (
+                      <>
+                        <Play size={14} /> Turn ON Razorpay
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Toggle 2: Business UPI + Dynamic QR (Admin Approval) */}
+              <div
+                className={`rounded-2xl border-2 p-5 transition ${
+                  pricing.upi_enabled
+                    ? "border-emerald-400 bg-emerald-50/60"
+                    : "border-slate-200 bg-slate-50"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-extrabold text-slate-900">
+                        2. Business UPI &amp; Dynamic QR
+                      </h3>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                          pricing.upi_enabled
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-200 text-slate-700"
+                        }`}
+                      >
+                        {pricing.upi_enabled ? "Active • Admin Approval" : "Paused"}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                      ON karne par neeche diye Business UPI ID (<strong>{pricing.upi_id || "not set"}</strong>) se exact plan amount wala{" "}
+                      <strong>Dynamic QR Code</strong> banega. School UTR/Screenshot submit karega aur Admin approve karega.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={savingGateways}
+                    onClick={() => handleToggleGateway("upi")}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50 ${
+                      pricing.upi_enabled
+                        ? "bg-slate-800 text-white hover:bg-slate-900"
+                        : "bg-emerald-600 text-white hover:bg-emerald-700"
+                    }`}
+                  >
+                    {pricing.upi_enabled ? (
+                      <>
+                        <Pause size={14} /> Pause UPI QR
+                      </>
+                    ) : (
+                      <>
+                        <Play size={14} /> Turn ON UPI QR
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="grid gap-6 lg:grid-cols-2">
             {/* CARD 1: PUBLIC CONTACT & WHATSAPP SUPPORT */}
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -4894,15 +5124,23 @@ For any assistance or setup guidance, we are just a message away! 🚀`;
               <div className="mt-6 space-y-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                    UPI ID (VPA)
+                    Business UPI ID (VPA)
                   </label>
                   <input
                     type="text"
                     value={pricing.upi_id}
                     onChange={(e) => setPricing({ ...pricing, upi_id: e.target.value })}
-                    placeholder="e.g. edutechlab@upi"
+                    placeholder="e.g. yourbusiness@okaxis or name@ybl"
                     className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono outline-none focus:border-emerald-500"
                   />
+                  {(pricing.upi_id.includes(" ") ||
+                    pricing.upi_id.includes("/") ||
+                    !pricing.upi_id.includes("@")) && (
+                    <p className="mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800">
+                      ⚠️ Valid UPI ID format (jaise <code className="font-mono">yourname@ybl</code> ya{" "}
+                      <code className="font-mono">business@okaxis</code>, bina space aur slash ke) enter karein taki GPay/PhonePe/Paytm par Dynamic QR smoothly scan ho sake.
+                    </p>
+                  )}
                 </div>
 
                 <div>

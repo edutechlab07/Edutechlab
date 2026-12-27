@@ -31,6 +31,23 @@ export async function POST(req: NextRequest) {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
+    // Enforce Admin Payment Gateway Switch: block Razorpay checkout when paused in Super Admin
+    const { data: platformCfg } = await admin
+      .from("platform_settings")
+      .select("razorpay_enabled")
+      .eq("id", "global")
+      .maybeSingle();
+
+    if (platformCfg && platformCfg.razorpay_enabled === false) {
+      return NextResponse.json(
+        {
+          error:
+            "Razorpay online gateway is currently paused by Platform Admin. Please use Business UPI QR Code for payment.",
+        },
+        { status: 403 }
+      );
+    }
+
     // Fetch Organization info
     const { data: org, error: orgErr } = await admin
       .from("organizations")
